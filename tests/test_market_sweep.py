@@ -10,19 +10,21 @@ from pathlib import Path
 from typer.testing import Result
 
 _ROOT = Path(__file__).parents[1]
-_HOUSEHOLDS = _ROOT / "tests" / "fixtures" / "lcl_household_days.csv"
 _SCENARIO = _ROOT / "scenarios" / "smoke-market.toml"
 _FIGURES = ("added_load", "saving_by_model", "overload_by_penetration")
 
 
 def test_the_smoke_market_scenario_runs_in_release_with_no_stubs(
-    tmp_path: Path, price_cache: Path, cli: Callable[..., Result]
+    tmp_path: Path,
+    price_cache: Path,
+    cli: Callable[..., Result],
+    scenario_args: Callable[[Path, Path, Path], list[str]],
 ) -> None:
     # smoke-market.toml: M = 0 and 1 million, ρ = 0 and 0.8, one local
     # penetration, and one robustness model at the headline point. That is
     # (2 + 2) points at ρ = 0 and 2 at ρ = 0.8, × 2 replications × 1 day.
     output = tmp_path / "out"
-    result = cli(_argv(output, price_cache))
+    result = cli([*scenario_args(_SCENARIO, output, price_cache), "--release"])
 
     assert result.exit_code == 0
     text = result.stdout
@@ -57,27 +59,15 @@ def test_the_smoke_market_scenario_runs_in_release_with_no_stubs(
         assert (output / f"{stem}.png").exists()
 
 
-def _argv(output: Path, cache: Path) -> list[str]:
-    return [
-        "run-scenario",
-        str(_SCENARIO),
-        "--households",
-        str(_HOUSEHOLDS),
-        "--output",
-        str(output),
-        "--max-households",
-        "2",
-        "--cache-dir",
-        str(cache),
-        "--release",
-    ]
-
-
 def test_the_calibration_file_is_the_one_named_on_the_command_line(
-    tmp_path: Path, price_cache: Path, cli: Callable[..., Result]
+    tmp_path: Path,
+    price_cache: Path,
+    cli: Callable[..., Result],
+    scenario_args: Callable[[Path, Path, Path], list[str]],
 ) -> None:
     missing = tmp_path / "elsewhere.toml"
-    result = cli([*_argv(tmp_path / "out", price_cache), "--calibration", str(missing)])
+    args = scenario_args(_SCENARIO, tmp_path / "out", price_cache)
+    result = cli([*args, "--release", "--calibration", str(missing)])
 
     assert result.exit_code == 1
     assert f"calibration config not found: {missing}" in result.output

@@ -1,17 +1,16 @@
 """A scenario file is enough to repeat a run. Tests never touch the network."""
 
 import tomllib
-from datetime import date, timedelta
+from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 from fleet_sim.data.households import HouseholdDemandPool
-from fleet_sim.data.source import FixturePriceSource
 from fleet_sim.experiments.scenario import load_scenario
 from fleet_sim.fleet.generate import generate_fleet
 from fleet_sim.models.market import MarketSettings
-from fleet_sim.models.prices import PriceSeries, london_day_bounds_utc
 from fleet_sim.models.scenario import (
     BatteryDistribution,
     BatteryProductSpec,
@@ -19,37 +18,6 @@ from fleet_sim.models.scenario import (
 )
 
 _ROOT = Path(__file__).parents[1]
-_FIXTURE = _ROOT / "tests" / "fixtures" / "lcl_household_days.csv"
-_DAY = date(2024, 6, 15)
-
-
-def _prices() -> FixturePriceSource:
-    start, _end = london_day_bounds_utc(_DAY)
-    series = PriceSeries(
-        region="C",
-        day=_DAY,
-        timestamps_utc=[start + timedelta(minutes=30) * index for index in range(48)],
-        price_p_per_kwh=[10.0] * 48,
-    )
-    return FixturePriceSource(series)
-
-
-def _scenario_text() -> str:
-    battery = (_ROOT / "scenarios" / "diverse.toml").read_text(encoding="utf-8")
-    battery = battery.split("[battery]", 1)[1]
-    return (
-        "n_homes = 2\n"
-        "penetration = 0.0\n"
-        'mode = "diverse"\n'
-        'scheduling = "independent"\n'
-        'region = "C"\n'
-        f"start = {_DAY.isoformat()}\n"
-        f"end = {_DAY.isoformat()}\n"
-        "seed = 3\n"
-        "replications = 1\n"
-        "[battery]"
-        f"{battery}"
-    )
 
 
 def test_example_scenarios_load() -> None:
@@ -71,22 +39,12 @@ def test_example_scenarios_load() -> None:
     assert load_scenario(_ROOT / "scenarios" / "market.toml").market is not None
 
 
-def test_a_scenario_rejects_a_bad_field(tmp_path: Path) -> None:
-    path = tmp_path / "bad.toml"
-    path.write_text(
-        _scenario_text().replace("penetration = 0.0", "penetration = 1.5"),
-        encoding="utf-8",
-    )
-
+def test_a_scenario_rejects_a_bad_field(scenario_file: Callable[..., Path]) -> None:
     with pytest.raises(ValueError, match="invalid"):
-        load_scenario(path)
+        load_scenario(scenario_file(penetration=1.5))
 
-    backwards = _scenario_text().replace(
-        f"end = {_DAY.isoformat()}", "end = 2024-06-14"
-    )
-    path.write_text(backwards, encoding="utf-8")
     with pytest.raises(ValueError, match="before start"):
-        load_scenario(path)
+        load_scenario(scenario_file(end=date(2024, 6, 14)))
 
 
 @pytest.mark.parametrize(
@@ -150,22 +108,18 @@ def test_a_scenario_rejects_sections_that_do_not_fit(
         Scenario.model_validate(raw)
 
 
-@pytest.mark.parametrize("value", ['"many"', "true", "2.0", "0"])
+@pytest.mark.parametrize("value", ["many", True, 2.0, 0])
 def test_a_count_must_be_a_whole_number_of_at_least_one(
-    tmp_path: Path, value: str
+    scenario_file: Callable[..., Path], value: object
 ) -> None:
     # These once raised TypeError, which escaped validation as a crash.
-    path = tmp_path / "scenario.toml"
-    path.write_text(
-        _scenario_text().replace("replications = 1", f"replications = {value}"),
-        encoding="utf-8",
-    )
-
     with pytest.raises(ValueError, match="replications"):
-        load_scenario(path)
+        load_scenario(scenario_file(replications=value))
 
 
-def test_the_drawn_battery_comes_from_the_scenario_distribution() -> None:
+def test_the_drawn_battery_comes_from_the_scenario_distribution(
+    pool: HouseholdDemandPool,
+) -> None:
     scenario = load_scenario(_ROOT / "scenarios" / "diverse.toml")
     only_small = scenario.battery.model_copy(
         update={
@@ -176,8 +130,8 @@ def test_the_drawn_battery_comes_from_the_scenario_distribution() -> None:
     )
     assert isinstance(only_small, BatteryDistribution)
     fleet = generate_fleet(
-        HouseholdDemandPool.read(_FIXTURE),
-        _DAY,
+        pool,
+        date(2024, 6, 15),
         2,
         3,
         1.0,

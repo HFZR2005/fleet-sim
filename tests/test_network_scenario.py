@@ -11,16 +11,18 @@ from fleet_sim.models.network import NetworkNode, NetworkSpec
 
 _ROOT = Path(__file__).parents[1]
 _PRICES = _ROOT / "tests" / "fixtures" / "agile_import_c_2024-06-15.json"
-_HOUSEHOLDS = _ROOT / "tests" / "fixtures" / "lcl_household_days.csv"
 _SCENARIO = _ROOT / "scenarios" / "smoke-network.toml"
 
 
 def test_the_smoke_scenario_runs_and_produces_figures(
-    tmp_path: Path, cli: Callable[..., Result]
+    tmp_path: Path,
+    cli: Callable[..., Result],
+    scenario_args: Callable[[Path, Path, Path], list[str]],
 ) -> None:
     output = tmp_path / "out"
     result = cli(
-        _argv(output, tmp_path / "cache"), opener=lambda _url: _PRICES.read_bytes()
+        scenario_args(_SCENARIO, output, tmp_path / "cache"),
+        opener=lambda _url: _PRICES.read_bytes(),
     )
 
     assert result.exit_code == 0
@@ -53,10 +55,12 @@ def test_the_smoke_scenario_runs_and_produces_figures(
 
 
 def test_release_succeeds_with_no_stubs(
-    tmp_path: Path, cli: Callable[..., Result]
+    tmp_path: Path,
+    cli: Callable[..., Result],
+    scenario_args: Callable[[Path, Path, Path], list[str]],
 ) -> None:
     result = cli(
-        [*_argv(tmp_path / "out", tmp_path / "cache"), "--release"],
+        [*scenario_args(_SCENARIO, tmp_path / "out", tmp_path / "cache"), "--release"],
         opener=lambda _url: _PRICES.read_bytes(),
     )
 
@@ -90,18 +94,3 @@ def test_two_roots_and_a_home_on_the_root_are_rejected() -> None:
             nodes=[NetworkNode(node_id="root", parent_id=None)],
             home_transformer={"home-1": "root"},
         )
-
-
-def _argv(output: Path, cache: Path) -> list[str]:
-    return [
-        "run-scenario",
-        str(_SCENARIO),
-        "--households",
-        str(_HOUSEHOLDS),
-        "--output",
-        str(output),
-        "--max-households",
-        "2",
-        "--cache-dir",
-        str(cache),
-    ]

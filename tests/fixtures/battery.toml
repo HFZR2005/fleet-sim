@@ -1,0 +1,23 @@
+[battery]
+soc_initial = 0.5
+
+[[battery.products]]
+capacity_kwh = 5.0
+power_kw = [3.6]
+weight = 1.0
+
+[[battery.products]]
+capacity_kwh = 10.0
+power_kw = [3.6, 5.0]
+weight = 1.0
+
+[[battery.products]]
+capacity_kwh = 13.5
+power_kw = [5.0]
+weight = 1.0
+
+[battery.efficiency]
+mean = 0.95
+standard_deviation = 0.01
+low = 0.92
+high = 0.97

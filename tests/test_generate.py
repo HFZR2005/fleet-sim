@@ -1,7 +1,6 @@
 """A drawn fleet: products, penetration, and household demand."""
 
 from datetime import date
-from pathlib import Path
 
 import pytest
 
@@ -16,16 +15,10 @@ from fleet_sim.fleet.generate import (
 )
 from fleet_sim.models import BatterySpec
 
-_FIXTURE = Path(__file__).parents[1] / "tests" / "fixtures" / "lcl_household_days.csv"
 _DAY = date(2026, 1, 1)
 
 
-def _pool() -> HouseholdDemandPool:
-    return HouseholdDemandPool.read(_FIXTURE)
-
-
-def test_the_same_seed_draws_the_same_fleet() -> None:
-    pool = _pool()
+def test_the_same_seed_draws_the_same_fleet(pool: HouseholdDemandPool) -> None:
     first = generate_fleet(pool, _DAY, 2, 11, 1.0)
     second = generate_fleet(pool, _DAY, 2, 11, 1.0)
 
@@ -39,9 +32,8 @@ def test_the_same_seed_draws_the_same_fleet() -> None:
         assert left.battery == right.battery
 
 
-def test_demand_is_the_household_day_in_kilowatts() -> None:
+def test_demand_is_the_household_day_in_kilowatts(pool: HouseholdDemandPool) -> None:
     # The pool stores kWh per half hour. Average kW is that energy / 0.5.
-    pool = _pool()
     generated = generate_fleet(pool, _DAY, 2, 11, 1.0)
 
     for home in generated.fleet.homes:
@@ -77,8 +69,9 @@ def test_lower_penetration_owns_a_subset_of_the_draws() -> None:
     assert low < high
 
 
-def test_a_lower_penetration_fleet_is_a_subset_and_keeps_its_products() -> None:
-    pool = _pool()
+def test_a_lower_penetration_fleet_is_a_subset_and_keeps_its_products(
+    pool: HouseholdDemandPool,
+) -> None:
     low = generate_fleet(pool, _DAY, 2, 11, 0.25)
     high = generate_fleet(pool, _DAY, 2, 11, 1.0)
     low_owners = {home.home_id for home in low.fleet.homes if home.battery is not None}
@@ -96,8 +89,9 @@ def test_a_lower_penetration_fleet_is_a_subset_and_keeps_its_products() -> None:
             assert left.battery == right.battery
 
 
-def test_drawn_batteries_are_catalogue_products_inside_the_efficiency_band() -> None:
-    pool = _pool()
+def test_drawn_batteries_are_catalogue_products_inside_the_efficiency_band(
+    pool: HouseholdDemandPool,
+) -> None:
     products = {product.capacity_kwh: product.power_kw for product in BATTERY_PRODUCTS}
     generated = generate_fleet(pool, _DAY, 2, 11, 1.0)
 
@@ -111,8 +105,7 @@ def test_drawn_batteries_are_catalogue_products_inside_the_efficiency_band() -> 
         assert battery.soc_initial == 0.5
 
 
-def test_the_mean_fleet_copies_the_mean_home() -> None:
-    pool = _pool()
+def test_the_mean_fleet_copies_the_mean_home(pool: HouseholdDemandPool) -> None:
     diverse = generate_fleet(pool, _DAY, 2, 11, 1.0)
     identical = mean_fleet(diverse.fleet)
     left, right = diverse.fleet.homes
@@ -131,8 +124,9 @@ def test_the_mean_fleet_copies_the_mean_home() -> None:
     assert identical.homes[0].battery == identical.homes[1].battery
 
 
-def test_reloading_a_day_keeps_the_battery_and_changes_the_demand() -> None:
-    pool = _pool()
+def test_reloading_a_day_keeps_the_battery_and_changes_the_demand(
+    pool: HouseholdDemandPool,
+) -> None:
     generated = generate_fleet(pool, date(2026, 1, 1), 2, 11, 1.0)
     weekend = with_demand(generated.fleet, pool, date(2026, 1, 3))
 
@@ -157,13 +151,14 @@ def test_reloading_a_day_keeps_the_battery_and_changes_the_demand() -> None:
     assert after_mac.demand_kw != before_mac.demand_kw
 
 
-def test_a_fleet_larger_than_the_household_pool_is_rejected() -> None:
+def test_a_fleet_larger_than_the_household_pool_is_rejected(
+    pool: HouseholdDemandPool,
+) -> None:
     with pytest.raises(ValueError, match="the pool has 2"):
-        generate_fleet(_pool(), _DAY, 3, 1, 1.0)
+        generate_fleet(pool, _DAY, 3, 1, 1.0)
 
 
-def test_penetration_must_be_a_fraction() -> None:
-    pool = _pool()
+def test_penetration_must_be_a_fraction(pool: HouseholdDemandPool) -> None:
 
     with pytest.raises(ValueError, match="in \\[0, 1\\]"):
         generate_fleet(pool, _DAY, 1, 1, 1.5)

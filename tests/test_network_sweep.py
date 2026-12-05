@@ -4,7 +4,7 @@ Uses tiny transformer ratings so base demand alone already overloads,
 and the sweep shows how overload metrics change with penetration.
 """
 
-from datetime import date, timedelta
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -15,11 +15,7 @@ from fleet_sim.data.source import FixturePriceSource
 from fleet_sim.experiments.network import overload_crossing
 from fleet_sim.experiments.scenario import load_scenario
 from fleet_sim.models.network import ReplicationOverload
-from fleet_sim.models.prices import PriceSeries, london_day_bounds_utc
 
-_ROOT = Path(__file__).parents[1]
-_FIXTURE = _ROOT / "tests" / "fixtures" / "lcl_household_days.csv"
-_DAY = date(2024, 6, 15)
 _METRICS = (
     "transformers_overloaded_share",
     "mean_peak_utilisation",
@@ -28,61 +24,31 @@ _METRICS = (
     "hidden_overload_share",
 )
 
+_NETWORK = {
+    "n_transformers": 2,
+    "rho": 0.0,
+    "admd_kw": 0.001,
+    "headroom": 1.0,
+    "power_factor": 1.0,
+    "ratings_kva": [0.001],
+}
+"""Tiny ratings, so base demand alone already overloads."""
 
-def _prices() -> FixturePriceSource:
-    start, _end = london_day_bounds_utc(_DAY)
-    return FixturePriceSource(
-        PriceSeries(
-            region="C",
-            day=_DAY,
-            timestamps_utc=[
-                start + timedelta(minutes=30) * index for index in range(48)
-            ],
-            price_p_per_kwh=[8.0] * 16 + [20.0] * 16 + [35.0] * 10 + [15.0] * 6,
-        )
-    )
-
-
-def _sweep_scenario(tmp_path: Path) -> Path:
-    """Two-home, two-level network sweep with tiny ratings to force overloads."""
-    text = (_ROOT / "scenarios" / "smoke-network.toml").read_text(encoding="utf-8")
-    battery = text.split("[battery]", 1)[1]
-    path = tmp_path / "net-sweep.toml"
-    path.write_text(
-        "n_homes = 2\n"
-        "penetration = [0.0, 1.0]\n"
-        'mode = "diverse"\n'
-        'scheduling = "independent"\n'
-        'region = "C"\n'
-        f"start = {_DAY.isoformat()}\n"
-        f"end = {_DAY.isoformat()}\n"
-        "seed = 5\n"
-        "replications = 2\n"
-        "\n"
-        "[network]\n"
-        "n_transformers = 2\n"
-        "rho = 0.0\n"
-        "admd_kw = 0.001\n"
-        "headroom = 1.0\n"
-        "power_factor = 1.0\n"
-        "ratings_kva = [0.001]\n"
-        "\n"
-        "[battery]"
-        f"{battery}",
-        encoding="utf-8",
-    )
-    return path
+_EVENING_PEAK = [8.0] * 16 + [20.0] * 16 + [35.0] * 10 + [15.0] * 6
 
 
 def test_a_two_level_network_sweep_reports_intervals_and_a_crossing(
+    scenario_file: Callable[..., Path],
+    pool: HouseholdDemandPool,
+    day_prices: Callable[[list[float]], FixturePriceSource],
     tmp_path: Path,
 ) -> None:
-    path = _sweep_scenario(tmp_path)
+    path = scenario_file(penetration=[0.0, 1.0], network=_NETWORK)
     output = tmp_path / "out"
     result = run_network_scenario(
         load_scenario(path),
-        pool=HouseholdDemandPool.read(_FIXTURE),
-        price_source=_prices(),
+        pool=pool,
+        price_source=day_prices(_EVENING_PEAK),
         output_dir=output,
     )
 
@@ -100,6 +66,9 @@ def test_a_two_level_network_sweep_reports_intervals_and_a_crossing(
 
 
 def test_without_battery_metrics_are_identical_across_penetrations(
+    scenario_file: Callable[..., Path],
+    pool: HouseholdDemandPool,
+    day_prices: Callable[[list[float]], FixturePriceSource],
     tmp_path: Path,
 ) -> None:
     """The without-batteries pass runs at penetration=0 regardless of the
@@ -110,12 +79,12 @@ def test_without_battery_metrics_are_identical_across_penetrations(
     # The fleet is the same homes with the same demand on the same topology.
     # Therefore the overload metrics are identical at every level.
     """
-    path = _sweep_scenario(tmp_path)
+    path = scenario_file(penetration=[0.0, 1.0], network=_NETWORK)
     output = tmp_path / "out"
     result = run_network_scenario(
         load_scenario(path),
-        pool=HouseholdDemandPool.read(_FIXTURE),
-        price_source=_prices(),
+        pool=pool,
+        price_source=day_prices(_EVENING_PEAK),
         output_dir=output,
     )
 
@@ -128,18 +97,23 @@ def test_without_battery_metrics_are_identical_across_penetrations(
         assert m0.interval.mean == pytest.approx(m1.interval.mean)
 
 
-def test_paired_difference_is_with_minus_without(tmp_path: Path) -> None:
+def test_paired_difference_is_with_minus_without(
+    scenario_file: Callable[..., Path],
+    pool: HouseholdDemandPool,
+    day_prices: Callable[[list[float]], FixturePriceSource],
+    tmp_path: Path,
+) -> None:
     """The battery_effect is the paired difference: with minus without.
 
     # At penetration=0 the with-battery and without-battery passes are
     # identical (no homes own batteries), so the paired difference is zero.
     """
-    path = _sweep_scenario(tmp_path)
+    path = scenario_file(penetration=[0.0, 1.0], network=_NETWORK)
     output = tmp_path / "out"
     result = run_network_scenario(
         load_scenario(path),
-        pool=HouseholdDemandPool.read(_FIXTURE),
-        price_source=_prices(),
+        pool=pool,
+        price_source=day_prices(_EVENING_PEAK),
         output_dir=output,
     )
 
@@ -204,39 +178,19 @@ def _shares(*overloaded: float) -> list[ReplicationOverload]:
     ]
 
 
-def test_single_penetration_returns_no_crossing(tmp_path: Path) -> None:
+def test_single_penetration_returns_no_crossing(
+    scenario_file: Callable[..., Path],
+    pool: HouseholdDemandPool,
+    day_prices: Callable[[list[float]], FixturePriceSource],
+    tmp_path: Path,
+) -> None:
     """A single penetration level does not produce a crossing."""
-    text = (_ROOT / "scenarios" / "smoke-network.toml").read_text(encoding="utf-8")
-    battery = text.split("[battery]", 1)[1]
-    path = tmp_path / "single.toml"
-    path.write_text(
-        "n_homes = 2\n"
-        "penetration = 0.0\n"
-        'mode = "diverse"\n'
-        'scheduling = "independent"\n'
-        'region = "C"\n'
-        f"start = {_DAY.isoformat()}\n"
-        f"end = {_DAY.isoformat()}\n"
-        "seed = 5\n"
-        "replications = 2\n"
-        "\n"
-        "[network]\n"
-        "n_transformers = 2\n"
-        "rho = 0.0\n"
-        "admd_kw = 0.001\n"
-        "headroom = 1.0\n"
-        "power_factor = 1.0\n"
-        "ratings_kva = [0.001]\n"
-        "\n"
-        "[battery]"
-        f"{battery}",
-        encoding="utf-8",
-    )
+    path = scenario_file(network=_NETWORK)
     output = tmp_path / "out"
     result = run_network_scenario(
         load_scenario(path),
-        pool=HouseholdDemandPool.read(_FIXTURE),
-        price_source=_prices(),
+        pool=pool,
+        price_source=day_prices(_EVENING_PEAK),
         output_dir=output,
     )
 

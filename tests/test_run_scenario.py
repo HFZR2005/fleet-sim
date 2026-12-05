@@ -14,18 +14,20 @@ from fleet_sim.models.scenario import RunMetadata
 
 _ROOT = Path(__file__).parents[1]
 _PRICES = _ROOT / "tests" / "fixtures" / "agile_import_c_2024-06-15.json"
-_HOUSEHOLDS = _ROOT / "tests" / "fixtures" / "lcl_household_days.csv"
 _DAY = "2024-06-15"
 
 
 def test_run_scenario_prints_intervals_and_writes_the_files(
-    tmp_path: Path, cli: Callable[..., Result]
+    tmp_path: Path,
+    cli: Callable[..., Result],
+    scenario_file: Callable[..., Path],
+    scenario_args: Callable[[Path, Path, Path], list[str]],
 ) -> None:
-    scenario = _write_scenario(tmp_path, "0.0", replications=2)
+    scenario = scenario_file(seed=4)
     output = tmp_path / "out"
 
     result = cli(
-        _argv(scenario, output, tmp_path / "cache"),
+        scenario_args(scenario, output, tmp_path / "cache"),
         opener=lambda _url: _PRICES.read_bytes(),
     )
 
@@ -50,12 +52,15 @@ def test_run_scenario_prints_intervals_and_writes_the_files(
 
 
 def test_a_penetration_list_prints_each_level(
-    tmp_path: Path, cli: Callable[..., Result]
+    tmp_path: Path,
+    cli: Callable[..., Result],
+    scenario_file: Callable[..., Path],
+    scenario_args: Callable[[Path, Path, Path], list[str]],
 ) -> None:
-    scenario = _write_scenario(tmp_path, "[0.0, 1.0]", replications=2)
+    scenario = scenario_file(seed=4, penetration=[0.0, 1.0])
 
     result = cli(
-        _argv(scenario, tmp_path / "out", tmp_path / "cache"),
+        scenario_args(scenario, tmp_path / "out", tmp_path / "cache"),
         opener=lambda _url: _PRICES.read_bytes(),
     )
 
@@ -67,12 +72,15 @@ def test_a_penetration_list_prints_each_level(
 
 
 def test_one_replication_is_rejected(
-    tmp_path: Path, cli: Callable[..., Result]
+    tmp_path: Path,
+    cli: Callable[..., Result],
+    scenario_file: Callable[..., Path],
+    scenario_args: Callable[[Path, Path, Path], list[str]],
 ) -> None:
-    scenario = _write_scenario(tmp_path, "0.0", replications=1)
+    scenario = scenario_file(seed=4, replications=1)
 
     result = cli(
-        _argv(scenario, tmp_path / "out", tmp_path / "cache"),
+        scenario_args(scenario, tmp_path / "out", tmp_path / "cache"),
         opener=lambda _url: _PRICES.read_bytes(),
     )
 
@@ -81,14 +89,17 @@ def test_one_replication_is_rejected(
 
 
 def test_a_saved_run_is_enough_to_repeat_it(
-    tmp_path: Path, cli: Callable[..., Result]
+    tmp_path: Path,
+    cli: Callable[..., Result],
+    scenario_file: Callable[..., Path],
+    scenario_args: Callable[[Path, Path, Path], list[str]],
 ) -> None:
-    scenario = _write_scenario(tmp_path, "0.0", replications=2)
+    scenario = scenario_file(seed=4)
     first, second = tmp_path / "first", tmp_path / "second"
 
     for output in (first, second):
         result = cli(
-            _argv(scenario, output, tmp_path / "cache"),
+            scenario_args(scenario, output, tmp_path / "cache"),
             opener=lambda _url: _PRICES.read_bytes(),
         )
         assert result.exit_code == 0
@@ -103,48 +114,3 @@ def test_a_saved_run_is_enough_to_repeat_it(
     assert (first / "metrics.json").read_text(encoding="utf-8") == (
         second / "metrics.json"
     ).read_text(encoding="utf-8")
-
-
-def _argv(scenario: Path, output: Path, cache: Path) -> list[str]:
-    return [
-        "run-scenario",
-        str(scenario),
-        "--households",
-        str(_HOUSEHOLDS),
-        "--output",
-        str(output),
-        "--max-households",
-        "2",
-        "--cache-dir",
-        str(cache),
-    ]
-
-
-def _write_scenario(
-    tmp_path: Path,
-    penetration: str,
-    *,
-    replications: int,
-    day: str = _DAY,
-) -> Path:
-    battery = (
-        (_ROOT / "scenarios" / "diverse.toml")
-        .read_text(encoding="utf-8")
-        .split("[battery]", 1)[1]
-    )
-    path = tmp_path / "scenario.toml"
-    path.write_text(
-        "n_homes = 2\n"
-        f"penetration = {penetration}\n"
-        'mode = "diverse"\n'
-        'scheduling = "independent"\n'
-        'region = "C"\n'
-        f"start = {day}\n"
-        f"end = {day}\n"
-        "seed = 4\n"
-        f"replications = {replications}\n"
-        "[battery]"
-        f"{battery}",
-        encoding="utf-8",
-    )
-    return path
