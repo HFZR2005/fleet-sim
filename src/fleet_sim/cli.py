@@ -7,7 +7,7 @@ tests set it with ``CliRunner().invoke(app, args, obj=opener)``.
 
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -18,19 +18,11 @@ from fleet_sim.render import show_run_fleet, show_run_home, show_run_scenario
 from fleet_sim.render.progress import ConsoleProgress
 
 app = typer.Typer(
-    name="fleet-sim", no_args_is_help=True, pretty_exceptions_enable=False
+    name="fleet-sim",
+    help="Schedule home batteries against half-hourly electricity prices.",
+    no_args_is_help=True,
+    pretty_exceptions_enable=False,
 )
-_DEFAULT_OUTPUT = Path("figures") / "day"
-_DEFAULT_HERDING = Path("figures") / "herding"
-_DEFAULT_PEAKS = Path("figures") / "peaks"
-_DEFAULT_FRAMES = Path("frames.json")
-_DEFAULT_SCENARIO_OUTPUT = Path("scenario-out")
-_DEFAULT_HOUSEHOLDS = Path(".cache") / "lcl" / "LCL-FullData.zip"
-
-
-@app.callback()
-def app_callback() -> None:
-    """Schedule home batteries against half-hourly electricity prices."""
 
 
 def _parse_date(value: str) -> date:
@@ -40,30 +32,32 @@ def _parse_date(value: str) -> date:
         raise typer.BadParameter(f"date must be YYYY-MM-DD (got {value})") from exc
 
 
+def _day_option(flag: str, help_text: str) -> Any:
+    """An option that reads one UK civil day written as YYYY-MM-DD."""
+    return typer.Option(flag, parser=_parse_date, metavar="YYYY-MM-DD", help=help_text)
+
+
+# Options shared by more than one command.
+_Region = Annotated[str, typer.Option(help="Octopus GSP letter, for example C")]
+_HomeConfig = Annotated[Path, typer.Option(help="Home config")]
+_AgileCacheDir = Annotated[
+    Path | None,
+    typer.Option(
+        help="Price cache directory (default: .cache/agile)", show_default=False
+    ),
+]
+
+
 @app.command("run-home")
 def run_home_command(
     ctx: typer.Context,
-    day: Annotated[
-        date,
-        typer.Option(
-            "--date",
-            parser=_parse_date,
-            metavar="YYYY-MM-DD",
-            help="UK civil day",
-        ),
-    ],
-    region: Annotated[str, typer.Option(help="Octopus GSP letter, for example C")],
-    config: Annotated[Path, typer.Option(help="Home config")] = Path("home.toml"),
-    output: Annotated[Path, typer.Option(help="Figure path without suffix")] = (
-        _DEFAULT_OUTPUT
+    day: Annotated[date, _day_option("--date", "UK civil day")],
+    region: _Region,
+    config: _HomeConfig = Path("home.toml"),
+    output: Annotated[Path, typer.Option(help="Figure path without suffix")] = Path(
+        "figures/day"
     ),
-    cache_dir: Annotated[
-        Path | None,
-        typer.Option(
-            help="Price cache directory (default: .cache/agile)",
-            show_default=False,
-        ),
-    ] = None,
+    cache_dir: _AgileCacheDir = None,
 ) -> None:
     """Fetch one day of Agile prices and schedule one home."""
     try:
@@ -87,40 +81,18 @@ def run_home_command(
 def run_fleet_command(
     ctx: typer.Context,
     n_homes: Annotated[int, typer.Option("--homes", help="Number of identical homes")],
-    start: Annotated[
-        date,
-        typer.Option(
-            "--start",
-            parser=_parse_date,
-            metavar="YYYY-MM-DD",
-            help="First UK civil day",
-        ),
-    ],
-    end: Annotated[
-        date,
-        typer.Option(
-            "--end",
-            parser=_parse_date,
-            metavar="YYYY-MM-DD",
-            help="Last UK civil day",
-        ),
-    ],
-    region: Annotated[str, typer.Option(help="Octopus GSP letter, for example C")],
-    config: Annotated[Path, typer.Option(help="Home config")] = Path("home.toml"),
-    frames: Annotated[Path, typer.Option(help="Frame file")] = _DEFAULT_FRAMES,
+    start: Annotated[date, _day_option("--start", "First UK civil day")],
+    end: Annotated[date, _day_option("--end", "Last UK civil day")],
+    region: _Region,
+    config: _HomeConfig = Path("home.toml"),
+    frames: Annotated[Path, typer.Option(help="Frame file")] = Path("frames.json"),
     herding: Annotated[
         Path, typer.Option(help="Herding figure path without suffix")
-    ] = (_DEFAULT_HERDING),
+    ] = Path("figures/herding"),
     peaks: Annotated[
         Path, typer.Option(help="Daily-peak figure path without suffix")
-    ] = (_DEFAULT_PEAKS),
-    cache_dir: Annotated[
-        Path | None,
-        typer.Option(
-            help="Price cache directory (default: .cache/agile)",
-            show_default=False,
-        ),
-    ] = None,
+    ] = Path("figures/peaks"),
+    cache_dir: _AgileCacheDir = None,
 ) -> None:
     """Run identical homes over a date range and save the herding figures."""
     try:
@@ -160,10 +132,10 @@ def run_scenario_command(
     scenario: Annotated[Path, typer.Argument(help="Scenario TOML file")],
     households: Annotated[
         Path, typer.Option(help="Low Carbon London demand file")
-    ] = _DEFAULT_HOUSEHOLDS,
-    output: Annotated[Path, typer.Option(help="Directory for frames and figures")] = (
-        _DEFAULT_SCENARIO_OUTPUT
-    ),
+    ] = Path(".cache/lcl/LCL-FullData.zip"),
+    output: Annotated[
+        Path, typer.Option(help="Directory for frames and figures")
+    ] = Path("scenario-out"),
     max_households: Annotated[
         int,
         typer.Option(help="Households to read, in file order"),
