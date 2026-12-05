@@ -14,7 +14,7 @@ from fleet_sim.fleet.homes import identical_homes
 from fleet_sim.fleet.range import run_fleet_days
 from fleet_sim.models.fleet import Home
 from fleet_sim.models.frames import Frame
-from fleet_sim.models.results import FleetRange
+from fleet_sim.models.results import FleetRange, FleetRun
 from fleet_sim.progress import RunProgress
 from fleet_sim.viz.herding import plot_daily_peaks, plot_herding
 from fleet_sim.viz.save import save_figure
@@ -32,7 +32,7 @@ def run_fleet(
     peaks_output: Path,
     price_source: PriceSource,
     progress: RunProgress | None = None,
-) -> tuple[FleetRange, date]:
+) -> FleetRun:
     """Solve ``n_homes`` copies of the config from ``start`` through ``end``.
 
     The copies take ``region`` as their tariff region, which is the region
@@ -80,7 +80,15 @@ def run_fleet(
     save_figure(plot_daily_peaks(by_day), peaks_output)
     if progress is not None:
         progress.advance()
-    return report, herding_day
+    return FleetRun(
+        report=report,
+        n_homes=n_homes,
+        region=region,
+        herding_day=herding_day,
+        frames_path=frames_path,
+        herding_figure=herding_output,
+        peaks_figure=peaks_output,
+    )
 
 
 def _herding_day(report: FleetRange) -> date:

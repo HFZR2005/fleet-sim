@@ -3,7 +3,6 @@
 # slots to discharge. 8 half-hours is 4 hours.
 
 home_id = "home"
-region = "C"
 
 n = 8
 

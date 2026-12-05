@@ -10,7 +10,13 @@ from typer.testing import Result
 from fleet_sim.models.fleet import FleetDay, SolvedHome
 from fleet_sim.models.home import Schedule
 from fleet_sim.models.network import NodeFeedback
-from fleet_sim.models.results import DayReport, FleetMetrics, FleetRange, Spread
+from fleet_sim.models.results import (
+    DayReport,
+    FleetMetrics,
+    FleetRange,
+    FleetRun,
+    Spread,
+)
 from fleet_sim.render.run_fleet import run_fleet_view
 
 ROOT = Path(__file__).parents[1]
@@ -104,13 +110,15 @@ def test_clock_change_range_is_rejected_without_a_request(
 
 def test_run_fleet_view_colours_the_new_peak_and_the_savings() -> None:
     view = run_fleet_view(
-        _range(savings=12.5),
-        n_homes=2,
-        region="C",
-        frames_path=Path("frames.json"),
-        herding_path=Path("figures/herding"),
-        peaks_path=Path("figures/peaks"),
-        herding_day=date(2024, 6, 15),
+        FleetRun(
+            report=_range(savings=12.5),
+            n_homes=2,
+            region="C",
+            herding_day=date(2024, 6, 15),
+            frames_path=Path("frames.json"),
+            herding_figure=Path("figures/herding"),
+            peaks_figure=Path("figures/peaks"),
+        )
     )
     table = view.renderables[1]
     assert table.rows[0].style == "bold blue"
@@ -119,13 +127,15 @@ def test_run_fleet_view_colours_the_new_peak_and_the_savings() -> None:
     assert table.rows[5].style == "green"
 
     lost = run_fleet_view(
-        _range(savings=-3.0),
-        n_homes=2,
-        region="C",
-        frames_path=Path("frames.json"),
-        herding_path=Path("figures/herding"),
-        peaks_path=Path("figures/peaks"),
-        herding_day=date(2024, 6, 15),
+        FleetRun(
+            report=_range(savings=-3.0),
+            n_homes=2,
+            region="C",
+            herding_day=date(2024, 6, 15),
+            frames_path=Path("frames.json"),
+            herding_figure=Path("figures/herding"),
+            peaks_figure=Path("figures/peaks"),
+        )
     )
     lost_table = lost.renderables[1]
     assert lost_table.rows[4].style == "red"

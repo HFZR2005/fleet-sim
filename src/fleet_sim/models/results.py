@@ -281,6 +281,37 @@ class MarketSweep(BaseModel):
     levels: list[MarketLevelResult]
 
 
+class HomeRun(BaseModel):
+    """What ``run-home`` produced: the bills, the rule width, the figure.
+
+    ``figure`` has no suffix; the figure is saved as SVG and PNG.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    report: ComparisonReport
+    n: int
+    figure: Path
+
+
+class FleetRun(BaseModel):
+    """What ``run-fleet`` produced: the spread across days and its files.
+
+    ``herding_day`` is the day whose frames the herding figure draws. The
+    figure paths have no suffix; each is saved as SVG and PNG.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    report: FleetRange
+    n_homes: int
+    region: str
+    herding_day: date
+    frames_path: Path
+    herding_figure: Path
+    peaks_figure: Path
+
+
 class ScenarioRun(BaseModel):
     """What ``run-scenario`` printed and where it wrote."""
 

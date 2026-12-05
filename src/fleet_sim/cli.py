@@ -77,7 +77,7 @@ def run_home_command(
 ) -> None:
     """Fetch one day of Agile prices and schedule one home."""
     with _user_errors():
-        report, n = run_home(
+        run = run_home(
             day,
             region,
             config_path=config,
@@ -87,7 +87,7 @@ def run_home_command(
                 opener=ctx.obj,
             ),
         )
-    show_run_home(report, n, output)
+    show_run_home(run)
 
 
 @app.command("run-fleet")
@@ -109,7 +109,7 @@ def run_fleet_command(
 ) -> None:
     """Run identical homes over a date range and save the herding figures."""
     with _user_errors(), ConsoleProgress() as progress:
-        report, herding_day = run_fleet(
+        run = run_fleet(
             n_homes=n_homes,
             start=start,
             end=end,
@@ -124,15 +124,7 @@ def run_fleet_command(
             ),
             progress=progress,
         )
-    show_run_fleet(
-        report,
-        n_homes=n_homes,
-        region=region,
-        frames_path=frames,
-        herding_path=herding,
-        peaks_path=peaks,
-        herding_day=herding_day,
-    )
+    show_run_fleet(run)
 
 
 @app.command("run-scenario")

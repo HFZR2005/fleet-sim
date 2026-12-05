@@ -12,7 +12,7 @@ from rich.text import Text
 from typer.testing import Result
 
 from fleet_sim.commands import load_run_home_config
-from fleet_sim.models.results import ComparisonReport
+from fleet_sim.models.results import ComparisonReport, HomeRun
 from fleet_sim.render import run_home_view
 
 ROOT = Path(__file__).parents[1]
@@ -37,7 +37,6 @@ def test_shipped_home_config_names_the_home() -> None:
     config = load_run_home_config(HOME)
 
     assert config.home_id == "home"
-    assert config.region == "C"
     assert config.transformer_id is None
 
 
@@ -151,7 +150,7 @@ def test_run_home_view_lists_bills_share_and_figure_paths() -> None:
     )
     buffer = StringIO()
     Console(file=buffer, width=80, no_color=True).print(
-        run_home_view(report, 1, Path("figures/day"))
+        run_home_view(HomeRun(report=report, n=1, figure=Path("figures/day")))
     )
     text = buffer.getvalue()
 
@@ -213,7 +212,8 @@ class _View:
 
 
 def _view(report: ComparisonReport) -> _View:
-    table, share, figure = run_home_view(report, 1, Path("figures/day")).renderables
+    run = HomeRun(report=report, n=1, figure=Path("figures/day"))
+    table, share, figure = run_home_view(run).renderables
     assert isinstance(table, Table)
     assert isinstance(share, Text)
     assert isinstance(figure, Text)

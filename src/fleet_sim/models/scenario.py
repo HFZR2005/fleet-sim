@@ -255,18 +255,16 @@ class RunHomeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     home_id: str = "home"
-    region: str = "C"
     transformer_id: str | None = None
     n: int
     battery: BatterySpec
     demand_kw: list[float]
 
-    @field_validator("home_id", "region")
+    @field_validator("home_id")
     @classmethod
-    def identity_is_present(cls, value: str, info: ValidationInfo) -> str:
+    def identity_is_present(cls, value: str) -> str:
         if value == "":
-            name = "value" if info.field_name is None else info.field_name
-            raise ValueError(f"{name} must not be empty")
+            raise ValueError("home_id must not be empty")
         return value
 
     @field_validator("n")
