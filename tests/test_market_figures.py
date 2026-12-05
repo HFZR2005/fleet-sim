@@ -7,12 +7,8 @@ import numpy as np
 import pytest
 
 from fleet_sim.models.market import EquilibriumDiagnostics
-from fleet_sim.models.results import (
-    ConfidenceInterval,
-    MarketLevelResult,
-    MarketSweep,
-    MetricEstimate,
-)
+from fleet_sim.models.results import MarketLevelResult, MarketSweep
+from fleet_sim.models.statistics import ConfidenceInterval, MetricEstimate
 from fleet_sim.viz.market import (
     plot_added_load,
     plot_overload_by_penetration,

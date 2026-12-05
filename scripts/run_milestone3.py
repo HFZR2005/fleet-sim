@@ -17,8 +17,8 @@ from fleet_sim.data import AgilePriceSource
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.experiments import (
     replication_seed,
-    run_experiment,
     run_penetration_sweep,
+    run_plain_experiment,
 )
 from fleet_sim.experiments.scenario import collect_days, load_scenario
 from fleet_sim.models.frames import Frame
@@ -41,7 +41,7 @@ def main() -> None:
         )
         prices = AgilePriceSource()
         diverse = load_scenario(_ROOT / "scenarios" / "diverse.toml")
-        diversity = run_experiment(
+        diversity = run_plain_experiment(
             diverse, pool=pool, price_source=prices, progress=progress
         )
         sweep = run_penetration_sweep(

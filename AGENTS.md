@@ -47,8 +47,9 @@ src/fleet_sim/       Each package's __init__.py says its job. Listed bottom-up; 
   models/            Pydantic types shared by every package (Scenario, Schedule,
                      ScheduledDay, results, ...). extra="forbid", frozen=True, units in
                      names. Bounded field types, SLOTS_PER_DAY and HOURS_PER_SLOT
-                     in constraints.py. What each run's metrics.json holds
-                     (*MetricsFile in results.py).
+                     in constraints.py. Intervals in statistics.py; what each
+                     experiment returns in results.py; what each command
+                     returns and writes to metrics.json in runs.py.
   data/              Fetch and cache external data only. PriceSource protocol
                      (source.py); the fetch, cache write and cache places every
                      loader shares (fetch.py); Agile prices, household demand,

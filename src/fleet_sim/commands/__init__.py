@@ -8,7 +8,7 @@ Domain logic lives in the packages below, not here.
 from fleet_sim.commands.run_fleet import run_fleet
 from fleet_sim.commands.run_home import load_run_home_config, run_home
 from fleet_sim.commands.run_scenario import run_saved_scenario
-from fleet_sim.models.results import ScenarioRun
+from fleet_sim.models.runs import ScenarioRun
 from fleet_sim.models.scenario import RunHomeConfig
 
 __all__ = [

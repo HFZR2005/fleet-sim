@@ -44,13 +44,9 @@ from fleet_sim.models.network import (
     ReplicationOverload,
 )
 from fleet_sim.models.prices import civil_days
-from fleet_sim.models.results import (
-    MarketExperiment,
-    MarketLevelResult,
-    MarketSweep,
-    PairedDifference,
-)
+from fleet_sim.models.results import MarketExperiment, MarketLevelResult, MarketSweep
 from fleet_sim.models.scenario import Scenario
+from fleet_sim.models.statistics import PairedDifference
 from fleet_sim.network.flow import Network
 from fleet_sim.network.overload import (
     day_overload,

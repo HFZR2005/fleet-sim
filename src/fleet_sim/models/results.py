@@ -1,24 +1,21 @@
-"""Numbers reduced from one or more solved days."""
+"""What each experiment returns: numbers reduced from solved days.
 
-from collections.abc import Sequence
+A day's or a replication's metrics, and the intervals an experiment builds
+from them, from the plain experiment's sweep to the market's.
+"""
+
 from datetime import date
-from pathlib import Path
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from fleet_sim.models.fleet import FleetDay
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.market import DiagnosticsRecord, EquilibriumDiagnostics
-
-ComparisonName = Literal[
-    "with_batteries",
-    "without_batteries",
-    "diverse",
-    "identical",
-    "in_the_loop",
-    "historical_prices",
-]
+from fleet_sim.models.statistics import (
+    ConfidenceInterval,
+    MetricEstimate,
+    PairedDifference,
+)
 
 
 class FleetMetrics(BaseModel):
@@ -110,44 +107,7 @@ class ComparisonReport(BaseModel):
     rule_savings_share: float
 
 
-class ConfidenceInterval(BaseModel):
-    """A t-interval for the mean of independent replications.
-
-    ``low`` and ``high`` are the ends of the interval at ``level``. With
-    the usual 0.95, they are mean ± t * s / sqrt(R), and t is the 0.975
-    quantile of a t distribution with R - 1 degrees of freedom.
-    """
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    level: float
-    mean: float
-    low: float
-    high: float
-    replications: int
-
-
-class MetricEstimate(BaseModel):
-    """One metric of the scenario as it was written."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    metric: str
-    interval: ConfidenceInterval
-
-
-class PairedDifference(BaseModel):
-    """The interval for the mean of ``left - right``, paired by seed."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    metric: str
-    left: ComparisonName
-    right: ComparisonName
-    interval: ConfidenceInterval
-
-
-class ExperimentReport(BaseModel):
+class PlainExperiment(BaseModel):
     """Replication means for the scenario, and the two paired comparisons.
 
     ``battery`` is with batteries minus without, in the scenario's mode.
@@ -166,7 +126,7 @@ class ExperimentReport(BaseModel):
     diversity: list[PairedDifference]
 
 
-class LevelResult(BaseModel):
+class PenetrationLevelResult(BaseModel):
     """Intervals for one penetration, over the replications."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -202,7 +162,7 @@ class PenetrationSweep(BaseModel):
 
     master_seed: int
     seeds: list[int]
-    levels: list[LevelResult]
+    levels: list[PenetrationLevelResult]
     crossing: PeakCrossing
 
 
@@ -292,37 +252,6 @@ class MarketSweep(BaseModel):
     levels: list[MarketLevelResult]
 
 
-class HomeRun(BaseModel):
-    """What ``run-home`` produced: the bills, the rule width, the figure.
-
-    ``figure`` has no suffix; the figure is saved as SVG and PNG.
-    """
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    report: ComparisonReport
-    n: int
-    figure: Path
-
-
-class FleetRun(BaseModel):
-    """What ``run-fleet`` produced: the spread across days and its files.
-
-    ``herding_day`` is the day whose frames the herding figure draws. The
-    figure paths have no suffix; each is saved as SVG and PNG.
-    """
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    report: FleetRange
-    n_homes: int
-    region: str
-    herding_day: date
-    frames_path: Path
-    herding_figure: Path
-    peaks_figure: Path
-
-
 class NetworkExperiment(BaseModel):
     """A ``[network]`` scenario's overload intervals, and the frames to save.
 
@@ -348,110 +277,3 @@ class MarketExperiment(BaseModel):
     sweep: MarketSweep
     records: list[DiagnosticsRecord]
     frames: list[Frame]
-
-
-class PlainMetricsFile(BaseModel):
-    """A plain run's ``metrics.json``: the paired experiment, and the sweep
-    when the scenario lists more than one penetration."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    experiment: ExperimentReport
-    sweep: PenetrationSweep | None
-
-
-class NetworkMetricsFile(BaseModel):
-    """A network run's ``metrics.json``.
-
-    ``overload`` is the highest penetration's metrics; ``stubs`` names any
-    stub that ran.
-    """
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    stubs: list[str]
-    overload: list[MetricEstimate]
-    network_levels: list[NetworkLevelResult]
-    overload_crossing: OverloadCrossing | None
-
-
-class MarketMetricsFile(BaseModel):
-    """A market run's ``metrics.json``; the figures are drawn from it."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    stubs: list[str]
-    market: MarketSweep
-
-
-class RunSummary(BaseModel):
-    """What every kind of ``run-scenario`` run reports: its scenario and files."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    n_homes: int
-    region: str
-    start: date
-    end: date
-    replications: int
-    mode: str
-    frames_path: Path
-    metadata_path: Path
-    metrics_path: Path
-
-
-class PlainRun(RunSummary):
-    """A scenario with neither ``[network]`` nor ``[market]``.
-
-    The intervals are the experiment at ``penetration``, the highest level;
-    ``levels`` and ``crossing`` come from the sweep when there is one.
-    """
-
-    penetration: float
-    metrics: list[MetricEstimate]
-    without_batteries: list[MetricEstimate]
-    diversity: list[PairedDifference]
-    battery: list[PairedDifference]
-    levels: list[LevelResult]
-    crossing: PeakCrossing | None
-    diversity_figure: Path
-    penetration_figure: Path
-
-
-class NetworkRun(RunSummary):
-    """A ``[network]`` scenario: overload at each penetration.
-
-    ``metrics``, ``without_batteries`` and ``battery`` are the highest level's.
-    """
-
-    penetration: float
-    metrics: list[MetricEstimate]
-    without_batteries: list[MetricEstimate]
-    battery: list[PairedDifference]
-    levels: list[NetworkLevelResult]
-    crossing: OverloadCrossing | None
-    overload_figure: Path
-    stubs: list[str]
-
-
-class MarketRun(RunSummary):
-    """A ``[market]`` scenario: the sweep, its diagnostics file and figures."""
-
-    sweep: MarketSweep
-    diagnostics_path: Path
-    figures: list[Path]
-    stubs: list[str]
-
-
-type ScenarioRun = PlainRun | NetworkRun | MarketRun
-"""What ``run-scenario`` returns, one type per kind of scenario."""
-
-
-def find_metric[T: MetricEstimate | PairedDifference](
-    rows: Sequence[T], metric: str
-) -> T:
-    """The row for ``metric``. A missing metric is a bug, so it raises."""
-    for row in rows:
-        if row.metric == metric:
-            return row
-    raise KeyError(f"no metric named {metric}")

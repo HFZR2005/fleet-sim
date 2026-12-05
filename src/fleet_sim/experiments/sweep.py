@@ -1,6 +1,6 @@
 """Peak, shape, and coincidence across a grid of battery penetrations.
 
-One penetration is ``run_experiment``. This walks the list in a scenario
+One penetration is ``run_plain_experiment``. This walks the list in a scenario
 such as ``scenarios/penetration-sweep.toml``.
 """
 
@@ -13,12 +13,12 @@ from fleet_sim.experiments.report import (
     t_interval,
 )
 from fleet_sim.models.results import (
-    LevelResult,
-    MetricEstimate,
     PeakCrossing,
+    PenetrationLevelResult,
     PenetrationSweep,
 )
 from fleet_sim.models.scenario import Scenario
+from fleet_sim.models.statistics import MetricEstimate
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 
 # A watt. Solver dust below this does not count as the battery peak exceeding
@@ -105,14 +105,14 @@ def run_penetration_sweep(
 
 def _level_result(
     penetration: float, samples: dict[str, list[float]], level: float
-) -> LevelResult:
+) -> PenetrationLevelResult:
     difference = [
         with_battery - without
         for with_battery, without in zip(
             samples["peak_demand_kw"], samples[_NO_BATTERY_PEAK], strict=True
         )
     ]
-    return LevelResult(
+    return PenetrationLevelResult(
         penetration=penetration,
         metrics=[
             MetricEstimate(metric=name, interval=t_interval(samples[name], level=level))
@@ -126,7 +126,7 @@ def _level_result(
 def _crossing(
     penetrations: list[float],
     samples: dict[float, dict[str, list[float]]],
-    levels: list[LevelResult],
+    levels: list[PenetrationLevelResult],
 ) -> PeakCrossing:
     count = len(samples[penetrations[0]]["peak_demand_kw"])
     per_replication: list[float | None] = []

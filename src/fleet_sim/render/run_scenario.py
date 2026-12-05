@@ -12,16 +12,12 @@ from fleet_sim.models.market import (
     MarketMetrics,
 )
 from fleet_sim.models.network import ReplicationOverload
-from fleet_sim.models.results import (
+from fleet_sim.models.results import FleetMetrics, MarketSweep
+from fleet_sim.models.runs import MarketRun, NetworkRun, PlainRun, ScenarioRun
+from fleet_sim.models.statistics import (
     ConfidenceInterval,
-    FleetMetrics,
-    MarketRun,
-    MarketSweep,
     MetricEstimate,
-    NetworkRun,
     PairedDifference,
-    PlainRun,
-    ScenarioRun,
     find_metric,
 )
 

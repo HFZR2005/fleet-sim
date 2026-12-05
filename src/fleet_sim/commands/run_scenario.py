@@ -13,7 +13,7 @@ from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.experiments.scenario import load_scenario
 from fleet_sim.models.prices import civil_days, london_day_bounds_utc
-from fleet_sim.models.results import ScenarioRun
+from fleet_sim.models.runs import ScenarioRun
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 

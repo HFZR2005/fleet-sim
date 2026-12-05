@@ -7,8 +7,9 @@ from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.experiments.network import run_network_experiment
 from fleet_sim.fleet.frames import write_frames
-from fleet_sim.models.results import NetworkMetricsFile, NetworkRun, find_metric
+from fleet_sim.models.runs import NetworkMetricsFile, NetworkRun
 from fleet_sim.models.scenario import Scenario
+from fleet_sim.models.statistics import find_metric
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.stubs import active_stubs, begin_stub_run, require_no_stubs
 from fleet_sim.viz.network import (

@@ -14,7 +14,8 @@ from fleet_sim.fleet.frames import frames_for_day, write_frames
 from fleet_sim.fleet.homes import identical_homes
 from fleet_sim.models.fleet import Home
 from fleet_sim.models.frames import Frame
-from fleet_sim.models.results import FleetRange, FleetRun
+from fleet_sim.models.results import FleetRange
+from fleet_sim.models.runs import FleetRun
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.viz.herding import plot_daily_peaks, plot_herding
 from fleet_sim.viz.save import save_figure

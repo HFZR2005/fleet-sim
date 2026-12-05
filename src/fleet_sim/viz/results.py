@@ -14,10 +14,10 @@ from matplotlib.figure import Figure
 from pydantic import BaseModel, ConfigDict
 
 from fleet_sim.models.constraints import HOURS_PER_SLOT
-from fleet_sim.models.results import (
+from fleet_sim.models.results import PenetrationSweep
+from fleet_sim.models.statistics import (
     ConfidenceInterval,
     PairedDifference,
-    PenetrationSweep,
     find_metric,
 )
 from fleet_sim.viz.style import (
@@ -37,7 +37,7 @@ from fleet_sim.viz.style import (
 
 
 class _SavedDiversity(BaseModel):
-    """The part of a saved ``ExperimentReport`` the diversity figure reads.
+    """The part of a saved ``PlainExperiment`` the diversity figure reads.
 
     Only ``diversity`` is read, so a report saved before later fields were
     added (``docs/results/milestone-3.json`` has no ``without_batteries``)

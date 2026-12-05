@@ -11,22 +11,20 @@ from pathlib import Path
 from fleet_sim.commands.outputs import run_metadata, write_json
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
-from fleet_sim.experiments.report import run_experiment
+from fleet_sim.experiments.report import run_plain_experiment
 from fleet_sim.experiments.scenario import collect_days
 from fleet_sim.experiments.sweep import run_penetration_sweep
 from fleet_sim.fleet.frames import write_frames
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.prices import civil_days
 from fleet_sim.models.results import (
-    ConfidenceInterval,
-    ExperimentReport,
-    LevelResult,
+    PenetrationLevelResult,
     PenetrationSweep,
-    PlainMetricsFile,
-    PlainRun,
-    find_metric,
+    PlainExperiment,
 )
+from fleet_sim.models.runs import PlainMetricsFile, PlainRun
 from fleet_sim.models.scenario import Scenario
+from fleet_sim.models.statistics import ConfidenceInterval, find_metric
 from fleet_sim.network.flow import ROOT_NODE_ID
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.viz.results import plot_diversity_day, plot_penetration_curve
@@ -48,7 +46,7 @@ def run_plain_scenario(
     """
     comparison = max(scenario.penetration_levels())
     experiment_scenario = scenario.model_copy(update={"penetration": comparison})
-    experiment = run_experiment(
+    experiment = run_plain_experiment(
         experiment_scenario,
         pool=pool,
         price_source=price_source,
@@ -124,7 +122,7 @@ def _save_diversity(
     scenario: Scenario,
     pool: HouseholdDemandPool,
     price_source: PriceSource,
-    experiment: ExperimentReport,
+    experiment: PlainExperiment,
     penetration: float,
     stem: Path,
     progress: RunProgress,
@@ -169,7 +167,7 @@ def _save_diversity(
 
 
 def _save_penetration(
-    experiment: ExperimentReport,
+    experiment: PlainExperiment,
     penetration: float,
     sweep: PenetrationSweep | None,
     stem: Path,
@@ -201,12 +199,14 @@ def _save_penetration(
     save_figure(plot_penetration_curve(penetrations, with_battery, without), stem)
 
 
-def _two_levels(experiment: ExperimentReport, penetration: float) -> list[LevelResult]:
+def _two_levels(
+    experiment: PlainExperiment, penetration: float
+) -> list[PenetrationLevelResult]:
     """One or two levels, so a single penetration still has a curve to print."""
     without = find_metric(experiment.without_batteries, "peak_demand_kw")
     if penetration == 0.0:
         return [
-            LevelResult(
+            PenetrationLevelResult(
                 penetration=0.0,
                 metrics=experiment.without_batteries,
                 peak_without_battery=without.interval,
@@ -214,13 +214,13 @@ def _two_levels(experiment: ExperimentReport, penetration: float) -> list[LevelR
             )
         ]
     return [
-        LevelResult(
+        PenetrationLevelResult(
             penetration=0.0,
             metrics=experiment.without_batteries,
             peak_without_battery=without.interval,
             peak_minus_no_battery=_flat_interval(without.interval),
         ),
-        LevelResult(
+        PenetrationLevelResult(
             penetration=penetration,
             metrics=experiment.metrics,
             peak_without_battery=without.interval,

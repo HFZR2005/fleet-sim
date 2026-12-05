@@ -10,13 +10,8 @@ from typer.testing import Result
 from fleet_sim.models.fleet import FleetDay, SolvedHome
 from fleet_sim.models.home import Schedule
 from fleet_sim.models.network import NodeFeedback
-from fleet_sim.models.results import (
-    DayReport,
-    FleetMetrics,
-    FleetRange,
-    FleetRun,
-    Spread,
-)
+from fleet_sim.models.results import DayReport, FleetMetrics, FleetRange, Spread
+from fleet_sim.models.runs import FleetRun
 from fleet_sim.render.run_fleet import run_fleet_view
 
 ROOT = Path(__file__).parents[1]

@@ -8,7 +8,7 @@ import pytest
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import FixturePriceSource
-from fleet_sim.experiments import replication_seed, run_experiment, t_interval
+from fleet_sim.experiments import replication_seed, run_plain_experiment, t_interval
 from fleet_sim.experiments.scenario import load_scenario
 from fleet_sim.models.prices import PriceSeries, london_day_bounds_utc
 
@@ -95,7 +95,7 @@ def test_paired_runs_share_a_replication_seed(tmp_path: Path) -> None:
     # the paired difference is 0. Diverse and identical still differ,
     # because identical copies the mean demand.
     scenario = _scenario(tmp_path, 2)
-    report = run_experiment(
+    report = run_plain_experiment(
         scenario,
         pool=HouseholdDemandPool.read(_FIXTURE),
         price_source=_prices(),
@@ -119,7 +119,7 @@ def test_one_replication_cannot_make_an_interval(tmp_path: Path) -> None:
     scenario = _scenario(tmp_path, 1)
 
     with pytest.raises(ValueError, match="at least 2"):
-        run_experiment(
+        run_plain_experiment(
             scenario,
             pool=HouseholdDemandPool.read(_FIXTURE),
             price_source=_prices(),

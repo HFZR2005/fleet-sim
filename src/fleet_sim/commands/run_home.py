@@ -8,7 +8,7 @@ from fleet_sim.data.demand import DemandProfile, FixedDemandProfile
 from fleet_sim.data.source import PriceSource
 from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.home import HomeDay
-from fleet_sim.models.results import HomeRun
+from fleet_sim.models.runs import HomeRun
 from fleet_sim.models.scenario import RunHomeConfig
 from fleet_sim.optimise.home import optimise_home
 from fleet_sim.optimise.rule import compare_cheapest_slots

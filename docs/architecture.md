@@ -13,6 +13,8 @@ covers:
   - viz/network.py
   - models/network.py
   - models/results.py
+  - models/runs.py
+  - models/statistics.py
   - prices/config.py
   - prices/dataset.py
   - prices/curves.py

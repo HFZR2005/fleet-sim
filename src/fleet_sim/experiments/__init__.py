@@ -9,29 +9,35 @@ and price models), and ``date_range.py`` (``run-fleet``). Intervals are
 Student's t over replications; see ``docs/experiments.md``.
 """
 
-from fleet_sim.experiments.report import replication_seed, run_experiment, t_interval
+from fleet_sim.experiments.report import (
+    replication_seed,
+    run_plain_experiment,
+    t_interval,
+)
 from fleet_sim.experiments.sweep import first_crossing, run_penetration_sweep
 from fleet_sim.models.results import (
+    PeakCrossing,
+    PenetrationLevelResult,
+    PenetrationSweep,
+    PlainExperiment,
+)
+from fleet_sim.models.statistics import (
     ConfidenceInterval,
-    ExperimentReport,
-    LevelResult,
     MetricEstimate,
     PairedDifference,
-    PeakCrossing,
-    PenetrationSweep,
 )
 
 __all__ = [
     "ConfidenceInterval",
-    "ExperimentReport",
-    "LevelResult",
     "MetricEstimate",
     "PairedDifference",
     "PeakCrossing",
+    "PenetrationLevelResult",
     "PenetrationSweep",
+    "PlainExperiment",
     "first_crossing",
     "replication_seed",
-    "run_experiment",
     "run_penetration_sweep",
+    "run_plain_experiment",
     "t_interval",
 ]

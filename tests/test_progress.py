@@ -8,7 +8,7 @@ from rich.console import Console
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import FixturePriceSource
-from fleet_sim.experiments import run_experiment
+from fleet_sim.experiments import run_plain_experiment
 from fleet_sim.experiments.date_range import run_fleet_days
 from fleet_sim.experiments.scenario import load_scenario
 from fleet_sim.fleet import Home, identical_homes
@@ -43,7 +43,7 @@ class _Recording:
 def test_an_experiment_reports_each_pass(tmp_path: Path) -> None:
     progress = _Recording()
 
-    run_experiment(
+    run_plain_experiment(
         _scenario(tmp_path),
         pool=HouseholdDemandPool.read(_FIXTURE),
         price_source=_prices(),

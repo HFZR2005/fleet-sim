@@ -17,13 +17,9 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
 from fleet_sim.models.constraints import HOURS_PER_SLOT
-from fleet_sim.models.results import (
-    ConfidenceInterval,
-    MarketLevelResult,
-    MarketMetricsFile,
-    MarketSweep,
-    MetricEstimate,
-)
+from fleet_sim.models.results import MarketLevelResult, MarketSweep
+from fleet_sim.models.runs import MarketMetricsFile
+from fleet_sim.models.statistics import ConfidenceInterval, MetricEstimate
 from fleet_sim.viz.style import (
     BAND_ALPHA,
     FAMILY_COLOURS,

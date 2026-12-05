@@ -16,16 +16,14 @@ from scipy.stats import t
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.experiments.scenario import collect_days
-from fleet_sim.models.results import (
-    FLEET_METRICS,
+from fleet_sim.models.results import FLEET_METRICS, DayMetrics, PlainExperiment
+from fleet_sim.models.scenario import FleetMode, Scenario
+from fleet_sim.models.statistics import (
     ComparisonName,
     ConfidenceInterval,
-    DayMetrics,
-    ExperimentReport,
     MetricEstimate,
     PairedDifference,
 )
-from fleet_sim.models.scenario import FleetMode, Scenario
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 
 _LEVEL = 0.95
@@ -132,14 +130,14 @@ def _column(samples: Sequence[BaseModel], metric: str) -> list[float]:
     return [float(getattr(sample, metric)) for sample in samples]
 
 
-def run_experiment(
+def run_plain_experiment(
     scenario: Scenario,
     *,
     pool: HouseholdDemandPool,
     price_source: PriceSource,
     level: float = _LEVEL,
     progress: RunProgress = NO_PROGRESS,
-) -> ExperimentReport:
+) -> PlainExperiment:
     """Run ``scenario.replications`` paired passes and report t-intervals.
 
     Each replication's sample is the mean of that metric over the date
@@ -209,7 +207,7 @@ def run_experiment(
             else:
                 diverse[name].append(other[name])
                 identical[name].append(written[name])
-    return ExperimentReport(
+    return PlainExperiment(
         master_seed=scenario.seed,
         seeds=seeds,
         metrics=[

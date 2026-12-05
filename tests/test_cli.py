@@ -12,7 +12,8 @@ from rich.text import Text
 from typer.testing import Result
 
 from fleet_sim.commands import load_run_home_config
-from fleet_sim.models.results import ComparisonReport, HomeRun
+from fleet_sim.models.results import ComparisonReport
+from fleet_sim.models.runs import HomeRun
 from fleet_sim.render import run_home_view
 
 ROOT = Path(__file__).parents[1]
