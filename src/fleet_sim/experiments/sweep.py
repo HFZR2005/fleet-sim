@@ -24,7 +24,6 @@ from fleet_sim.progress import NO_PROGRESS, RunProgress
 # A watt. Solver dust below this does not count as the battery peak exceeding
 # the no-battery peak.
 _EXCEED_KW = 1e-3
-_LEVEL = 0.95
 _METRICS = (
     "peak_demand_kw",
     "peak_to_average_ratio",
@@ -52,7 +51,6 @@ def run_penetration_sweep(
     *,
     pool: HouseholdDemandPool,
     price_source: PriceSource,
-    level: float = _LEVEL,
     progress: RunProgress = NO_PROGRESS,
 ) -> PenetrationSweep:
     """Run every penetration in ``scenario`` for ``scenario.replications`` seeds.
@@ -91,8 +89,7 @@ def run_penetration_sweep(
             for name in samples[penetration]:
                 samples[penetration][name].append(means[name])
     levels = [
-        _level_result(penetration, samples[penetration], level)
-        for penetration in penetrations
+        _level_result(penetration, samples[penetration]) for penetration in penetrations
     ]
     crossing = _crossing(penetrations, samples, levels)
     return PenetrationSweep(
@@ -104,7 +101,7 @@ def run_penetration_sweep(
 
 
 def _level_result(
-    penetration: float, samples: dict[str, list[float]], level: float
+    penetration: float, samples: dict[str, list[float]]
 ) -> PenetrationLevelResult:
     difference = [
         with_battery - without
@@ -115,11 +112,11 @@ def _level_result(
     return PenetrationLevelResult(
         penetration=penetration,
         metrics=[
-            MetricEstimate(metric=name, interval=t_interval(samples[name], level=level))
+            MetricEstimate(metric=name, interval=t_interval(samples[name]))
             for name in _METRICS
         ],
-        peak_without_battery=t_interval(samples[_NO_BATTERY_PEAK], level=level),
-        peak_minus_no_battery=t_interval(difference, level=level),
+        peak_without_battery=t_interval(samples[_NO_BATTERY_PEAK]),
+        peak_minus_no_battery=t_interval(difference),
     )
 
 

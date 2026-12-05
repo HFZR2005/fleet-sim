@@ -7,7 +7,7 @@ derived seed is used for every condition in that replication. See
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 from pydantic import BaseModel
@@ -85,8 +85,12 @@ def t_interval(
     )
 
 
+type Sample = BaseModel | Mapping[str, float]
+"""One replication's measures: a model with a field per metric, or its means."""
+
+
 def estimates(
-    samples: Sequence[BaseModel], metrics: Sequence[str]
+    samples: Sequence[Sample], metrics: Sequence[str]
 ) -> list[MetricEstimate]:
     """A t-interval for each of ``metrics``, over one sample per replication."""
     return [
@@ -96,8 +100,8 @@ def estimates(
 
 
 def paired_differences(
-    left: Sequence[BaseModel],
-    right: Sequence[BaseModel],
+    left: Sequence[Sample],
+    right: Sequence[Sample],
     metrics: Sequence[str],
     *,
     left_label: ComparisonName,
@@ -126,8 +130,13 @@ def paired_differences(
     ]
 
 
-def _column(samples: Sequence[BaseModel], metric: str) -> list[float]:
-    return [float(getattr(sample, metric)) for sample in samples]
+def _column(samples: Sequence[Sample], metric: str) -> list[float]:
+    return [
+        float(sample[metric])
+        if isinstance(sample, Mapping)
+        else float(getattr(sample, metric))
+        for sample in samples
+    ]
 
 
 def run_plain_experiment(
@@ -135,7 +144,6 @@ def run_plain_experiment(
     *,
     pool: HouseholdDemandPool,
     price_source: PriceSource,
-    level: float = _LEVEL,
     progress: RunProgress = NO_PROGRESS,
 ) -> PlainExperiment:
     """Run ``scenario.replications`` paired passes and report t-intervals.
@@ -151,111 +159,59 @@ def run_plain_experiment(
             f"a sweep over {len(levels)} values is a later step"
         )
     penetration = levels[0]
+    other_mode: FleetMode = "identical" if scenario.mode == "diverse" else "diverse"
+    # Three passes share each replication's seed. The battery comparison
+    # keeps the scenario's mode and changes only penetration. The diversity
+    # comparison keeps the penetration and changes only the mode.
+    passes: list[tuple[str, float, FleetMode]] = [
+        (scenario.mode, penetration, scenario.mode),
+        (other_mode, penetration, other_mode),
+        ("no battery", 0.0, scenario.mode),
+    ]
     seeds = [
         replication_seed(scenario.seed, index) for index in range(scenario.replications)
     ]
-    as_written: dict[str, list[float]] = {name: [] for name in FLEET_METRICS}
-    with_battery: dict[str, list[float]] = {name: [] for name in FLEET_METRICS}
-    without_battery: dict[str, list[float]] = {name: [] for name in FLEET_METRICS}
-    diverse: dict[str, list[float]] = {name: [] for name in FLEET_METRICS}
-    identical: dict[str, list[float]] = {name: [] for name in FLEET_METRICS}
-    other_mode: FleetMode = "identical" if scenario.mode == "diverse" else "diverse"
     n_days = (scenario.end - scenario.start).days + 1
-    progress.task("Solving", scenario.replications * 3 * n_days)
+    progress.task("Solving", scenario.replications * len(passes) * n_days)
+    samples: list[list[dict[str, float]]] = [[] for _ in passes]
     for index, seed in enumerate(seeds, start=1):
-        # Three passes share this seed. The battery comparison keeps the
-        # scenario's mode and changes only penetration. The diversity
-        # comparison keeps the penetration and changes only the mode.
         label = f"replication {index}/{scenario.replications}"
-        written = replication_means(
-            scenario,
-            pool,
-            price_source,
-            seed,
-            penetration,
-            scenario.mode,
-            progress,
-            f"{label}, {scenario.mode}",
-        )
-        other = replication_means(
-            scenario,
-            pool,
-            price_source,
-            seed,
-            penetration,
-            other_mode,
-            progress,
-            f"{label}, {other_mode}",
-        )
-        no_battery = replication_means(
-            scenario,
-            pool,
-            price_source,
-            seed,
-            0.0,
-            scenario.mode,
-            progress,
-            f"{label}, no battery",
-        )
-        for name in FLEET_METRICS:
-            as_written[name].append(written[name])
-            with_battery[name].append(written[name])
-            without_battery[name].append(no_battery[name])
-            if scenario.mode == "diverse":
-                diverse[name].append(written[name])
-                identical[name].append(other[name])
-            else:
-                diverse[name].append(other[name])
-                identical[name].append(written[name])
+        for runs, (name, pass_penetration, mode) in zip(samples, passes, strict=True):
+            runs.append(
+                replication_means(
+                    scenario,
+                    pool,
+                    price_source,
+                    seed,
+                    pass_penetration,
+                    mode,
+                    progress,
+                    f"{label}, {name}",
+                )
+            )
+    written, other, no_battery = samples
+    diverse, identical = (
+        (written, other) if scenario.mode == "diverse" else (other, written)
+    )
     return PlainExperiment(
         master_seed=scenario.seed,
         seeds=seeds,
-        metrics=[
-            MetricEstimate(
-                metric=name, interval=t_interval(as_written[name], level=level)
-            )
-            for name in FLEET_METRICS
-        ],
-        without_batteries=[
-            MetricEstimate(
-                metric=name, interval=t_interval(without_battery[name], level=level)
-            )
-            for name in FLEET_METRICS
-        ],
-        battery=[
-            PairedDifference(
-                metric=name,
-                left="with_batteries",
-                right="without_batteries",
-                interval=t_interval(
-                    [
-                        left - right
-                        for left, right in zip(
-                            with_battery[name], without_battery[name], strict=True
-                        )
-                    ],
-                    level=level,
-                ),
-            )
-            for name in FLEET_METRICS
-        ],
-        diversity=[
-            PairedDifference(
-                metric=name,
-                left="diverse",
-                right="identical",
-                interval=t_interval(
-                    [
-                        left - right
-                        for left, right in zip(
-                            diverse[name], identical[name], strict=True
-                        )
-                    ],
-                    level=level,
-                ),
-            )
-            for name in FLEET_METRICS
-        ],
+        metrics=estimates(written, FLEET_METRICS),
+        without_batteries=estimates(no_battery, FLEET_METRICS),
+        battery=paired_differences(
+            written,
+            no_battery,
+            FLEET_METRICS,
+            left_label="with_batteries",
+            right_label="without_batteries",
+        ),
+        diversity=paired_differences(
+            diverse,
+            identical,
+            FLEET_METRICS,
+            left_label="diverse",
+            right_label="identical",
+        ),
     )
 
 
