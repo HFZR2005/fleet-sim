@@ -9,15 +9,13 @@ metrics.
 
 from datetime import date
 
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.network import (
     DayOverload,
     NodeFeedback,
     ReplicationOverload,
     TransformerOverload,
 )
-
-_HOURS_PER_SLOT = 0.5
-_SLOTS_PER_HOUR = 2
 
 
 def day_overload(day: date, nodes: list[NodeFeedback]) -> DayOverload:
@@ -58,7 +56,7 @@ def _transformer_overload(node: NodeFeedback) -> TransformerOverload:
     limit = node.limit_kw
     peak_flow = max(node.flow_kw) if node.flow_kw else 0.0
     peak_utilisation = peak_flow / limit
-    overload_energy_kwh = sum(node.overload_kw) * _HOURS_PER_SLOT
+    overload_energy_kwh = sum(node.overload_kw) * HOURS_PER_SLOT
     overloaded_slots = sum(1 for kw in node.overload_kw if kw > 0)
     return TransformerOverload(
         node_id=node.node_id,
@@ -150,7 +148,7 @@ def _overload_hour(days: list[DayOverload]) -> int | None:
     for day in days:
         for slot, count in enumerate(day.slot_overload_counts):
             if count > 0:
-                hour = slot // _SLOTS_PER_HOUR
+                hour = int(slot * HOURS_PER_SLOT)
                 hour_counts[hour] = hour_counts.get(hour, 0) + count
     if len(hour_counts) == 0:
         return None

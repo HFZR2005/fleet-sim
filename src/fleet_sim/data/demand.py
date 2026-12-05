@@ -1,7 +1,7 @@
 """Household demand for one civil day.
 
 ``DemandProfile`` is the interface. ``FixedDemandProfile`` wraps the kW list
-milestone 1 stored in the home config. ``ElexonProfileClass1`` is Elexon's
+in the home config. ``ElexonProfileClass1`` is Elexon's
 published domestic unrestricted shape.
 """
 
@@ -12,12 +12,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
+from fleet_sim.models.constraints import HOURS_PER_SLOT, SLOTS_PER_DAY
 from fleet_sim.models.demand import DemandSeries, ElexonSeason
-from fleet_sim.models.home import SLOTS_PER_DAY
-
-# (DT) in docs/formulation.md. The published profile is average kW, and a
-# slot's energy is that power times this many hours.
-HOURS_PER_SLOT = 0.5
 
 # The 1997 average Profile Class 1 customer, as published. Not resized to a
 # later typical annual consumption.

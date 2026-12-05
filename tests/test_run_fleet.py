@@ -1,16 +1,18 @@
 """`fleet-sim run-fleet` against a saved price fixture. No network."""
 
 import json
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-import pytest
+from rich.table import Table
+from typer.testing import Result
 
-from fleet_sim.cli import main
 from fleet_sim.models.fleet import FleetDay, SolvedHome
 from fleet_sim.models.home import Schedule
 from fleet_sim.models.network import NodeFeedback
 from fleet_sim.models.results import DayReport, FleetMetrics, FleetRange, Spread
+from fleet_sim.models.runs import FleetRun
 from fleet_sim.render.run_fleet import run_fleet_view
 
 ROOT = Path(__file__).parents[1]
@@ -19,7 +21,7 @@ HOME = ROOT / "home.toml"
 
 
 def test_run_fleet_prints_the_summary_and_saves_the_files(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, cli: Callable[..., Result]
 ) -> None:
     calls: list[str] = []
 
@@ -30,7 +32,7 @@ def test_run_fleet_prints_the_summary_and_saves_the_files(
     frames = tmp_path / "frames.json"
     herding = tmp_path / "figures" / "herding"
     peaks = tmp_path / "figures" / "peaks"
-    code = main(
+    result = cli(
         [
             "run-fleet",
             "--homes",
@@ -55,11 +57,10 @@ def test_run_fleet_prints_the_summary_and_saves_the_files(
         opener=opener,
     )
 
-    assert code == 0
-    captured = capsys.readouterr()
-    text = captured.out
+    assert result.exit_code == 0
+    text = result.stdout
     assert len(calls) == 1
-    assert "finished in" in captured.err
+    assert "finished in" in result.stderr
     assert "2 homes, region C, 2024-06-15 to 2024-06-15" in text
     assert "Peak with batteries (kW)" in text
     assert "Peak without batteries (kW)" in text
@@ -77,12 +78,12 @@ def test_run_fleet_prints_the_summary_and_saves_the_files(
 
 
 def test_clock_change_range_is_rejected_without_a_request(
-    capsys: pytest.CaptureFixture[str],
+    cli: Callable[..., Result],
 ) -> None:
     def opener(url: str) -> bytes:
         raise AssertionError(url)
 
-    code = main(
+    result = cli(
         [
             "run-fleet",
             "--homes",
@@ -99,36 +100,42 @@ def test_clock_change_range_is_rejected_without_a_request(
         opener=opener,
     )
 
-    assert code == 1
-    assert "clock-change" in capsys.readouterr().err
+    assert result.exit_code == 1
+    assert "clock-change" in result.stderr
 
 
 def test_run_fleet_view_colours_the_new_peak_and_the_savings() -> None:
     view = run_fleet_view(
-        _range(savings=12.5),
-        n_homes=2,
-        region="C",
-        frames_path=Path("frames.json"),
-        herding_path=Path("figures/herding"),
-        peaks_path=Path("figures/peaks"),
-        herding_day=date(2024, 6, 15),
+        FleetRun(
+            report=_range(savings=12.5),
+            n_homes=2,
+            region="C",
+            herding_day=date(2024, 6, 15),
+            frames_path=Path("frames.json"),
+            herding_figure=Path("figures/herding"),
+            peaks_figure=Path("figures/peaks"),
+        )
     )
     table = view.renderables[1]
+    assert isinstance(table, Table)
     assert table.rows[0].style == "bold blue"
     assert table.rows[1].style == "dim"
     assert table.rows[4].style == "green"
     assert table.rows[5].style == "green"
 
     lost = run_fleet_view(
-        _range(savings=-3.0),
-        n_homes=2,
-        region="C",
-        frames_path=Path("frames.json"),
-        herding_path=Path("figures/herding"),
-        peaks_path=Path("figures/peaks"),
-        herding_day=date(2024, 6, 15),
+        FleetRun(
+            report=_range(savings=-3.0),
+            n_homes=2,
+            region="C",
+            herding_day=date(2024, 6, 15),
+            frames_path=Path("frames.json"),
+            herding_figure=Path("figures/herding"),
+            peaks_figure=Path("figures/peaks"),
+        )
     )
     lost_table = lost.renderables[1]
+    assert isinstance(lost_table, Table)
     assert lost_table.rows[4].style == "red"
     assert lost_table.rows[5].style == "red"
 

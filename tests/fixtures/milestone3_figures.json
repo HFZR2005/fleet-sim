@@ -3,37 +3,107 @@
     "diversity": [
       {
         "metric": "peak_demand_kw",
-        "interval": {"mean": -1.5, "low": -2.0, "high": -1.0}
+        "left": "diverse",
+        "right": "identical",
+        "interval": {
+          "level": 0.95,
+          "mean": -1.5,
+          "low": -2.0,
+          "high": -1.0,
+          "replications": 2
+        }
       }
     ]
   },
   "sweep": {
+    "master_seed": 1,
+    "seeds": [
+      11,
+      12
+    ],
     "levels": [
       {
         "penetration": 0.0,
         "metrics": [
           {
             "metric": "peak_demand_kw",
-            "interval": {"mean": 10.0, "low": 9.0, "high": 11.0}
+            "interval": {
+              "level": 0.95,
+              "mean": 10.0,
+              "low": 9.0,
+              "high": 11.0,
+              "replications": 2
+            }
           }
         ],
-        "peak_without_battery": {"mean": 10.0, "low": 9.0, "high": 11.0}
+        "peak_without_battery": {
+          "level": 0.95,
+          "mean": 10.0,
+          "low": 9.0,
+          "high": 11.0,
+          "replications": 2
+        },
+        "peak_minus_no_battery": {
+          "level": 0.95,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "replications": 2
+        }
       },
       {
         "penetration": 1.0,
         "metrics": [
           {
             "metric": "peak_demand_kw",
-            "interval": {"mean": 30.0, "low": 28.0, "high": 32.0}
+            "interval": {
+              "level": 0.95,
+              "mean": 30.0,
+              "low": 28.0,
+              "high": 32.0,
+              "replications": 2
+            }
           }
         ],
-        "peak_without_battery": {"mean": 10.0, "low": 9.0, "high": 11.0}
+        "peak_without_battery": {
+          "level": 0.95,
+          "mean": 10.0,
+          "low": 9.0,
+          "high": 11.0,
+          "replications": 2
+        },
+        "peak_minus_no_battery": {
+          "level": 0.95,
+          "mean": 20.0,
+          "low": 18.0,
+          "high": 22.0,
+          "replications": 2
+        }
       }
-    ]
+    ],
+    "crossing": {
+      "per_replication": [
+        1.0,
+        1.0
+      ],
+      "lowest": 1.0,
+      "highest": 1.0,
+      "interval_above_zero_from": 1.0
+    }
   },
   "representative_day": {
     "day": "2026-01-08",
-    "diverse_import_kw": [1.0, 2.0, 4.0, 1.0],
-    "identical_import_kw": [1.0, 3.0, 6.0, 2.0]
+    "diverse_import_kw": [
+      1.0,
+      2.0,
+      4.0,
+      1.0
+    ],
+    "identical_import_kw": [
+      1.0,
+      3.0,
+      6.0,
+      2.0
+    ]
   }
 }

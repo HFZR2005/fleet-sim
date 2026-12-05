@@ -1,22 +1,21 @@
 """Progress reports name the unit in progress and count the finished ones."""
 
 import io
-from datetime import date, timedelta
+from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 from rich.console import Console
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import FixturePriceSource
-from fleet_sim.experiments import run_experiment
-from fleet_sim.fleet import Home, identical_homes, run_fleet_days
-from fleet_sim.models.prices import PriceSeries, london_day_bounds_utc
+from fleet_sim.experiments import run_plain_experiment
+from fleet_sim.experiments.date_range import run_fleet_days
+from fleet_sim.experiments.scenario import load_scenario
+from fleet_sim.fleet import Home, identical_homes
 from fleet_sim.progress import RunProgress
 from fleet_sim.render.progress import ConsoleProgress
-from fleet_sim.scenario import load_scenario
 
-_ROOT = Path(__file__).parents[1]
-_FIXTURE = _ROOT / "tests" / "fixtures" / "lcl_household_days.csv"
 _DAY = date(2024, 6, 15)
 
 
@@ -39,13 +38,17 @@ class _Recording:
         return None
 
 
-def test_an_experiment_reports_each_pass(tmp_path: Path) -> None:
+def test_an_experiment_reports_each_pass(
+    scenario_file: Callable[..., Path],
+    pool: HouseholdDemandPool,
+    day_prices: Callable[[list[float]], FixturePriceSource],
+) -> None:
     progress = _Recording()
 
-    run_experiment(
-        _scenario(tmp_path),
-        pool=HouseholdDemandPool.read(_FIXTURE),
-        price_source=_prices(),
+    run_plain_experiment(
+        load_scenario(scenario_file()),
+        pool=pool,
+        price_source=day_prices([10.0] * 48),
         progress=progress,
     )
 
@@ -59,10 +62,10 @@ def test_an_experiment_reports_each_pass(tmp_path: Path) -> None:
     )
 
 
-def test_reading_households_counts_each_one() -> None:
+def test_reading_households_counts_each_one(households_csv: Path) -> None:
     progress = _Recording()
 
-    pool = HouseholdDemandPool.read(_FIXTURE, max_households=1, progress=progress)
+    pool = HouseholdDemandPool.read(households_csv, max_households=1, progress=progress)
 
     assert pool.household_ids() == ["MAC000002"]
     assert progress.tasks == [("Reading households", 1)]
@@ -70,7 +73,9 @@ def test_reading_households_counts_each_one() -> None:
     assert progress.advances == 1
 
 
-def test_a_fleet_reports_each_day() -> None:
+def test_a_fleet_reports_each_day(
+    day_prices: Callable[[list[float]], FixturePriceSource],
+) -> None:
     progress = _Recording()
     home = Home(
         home_id="home",
@@ -84,7 +89,7 @@ def test_a_fleet_reports_each_day() -> None:
         start=_DAY,
         end=_DAY,
         region="C",
-        price_source=_prices(),
+        price_source=day_prices([10.0] * 48),
         progress=progress,
     )
 
@@ -107,37 +112,3 @@ def test_a_plain_console_prints_each_unit_and_the_elapsed_time() -> None:
     assert "Solving" in text
     assert "replication 1/2, diverse, 2024-06-15" in text
     assert "finished in" in text
-
-
-def _prices() -> FixturePriceSource:
-    start, _end = london_day_bounds_utc(_DAY)
-    return FixturePriceSource(
-        PriceSeries(
-            region="C",
-            day=_DAY,
-            timestamps_utc=[
-                start + timedelta(minutes=30) * index for index in range(48)
-            ],
-            price_p_per_kwh=[10.0] * 48,
-        )
-    )
-
-
-def _scenario(directory: Path):
-    text = (_ROOT / "scenarios" / "diverse.toml").read_text(encoding="utf-8")
-    battery = text.split("[battery]", 1)[1]
-    path = directory / "scenario.toml"
-    path.write_text(
-        "n_homes = 2\n"
-        "penetration = 0.0\n"
-        'mode = "diverse"\n'
-        'region = "C"\n'
-        f"start = {_DAY.isoformat()}\n"
-        f"end = {_DAY.isoformat()}\n"
-        "seed = 5\n"
-        "replications = 2\n"
-        "[battery]"
-        f"{battery}",
-        encoding="utf-8",
-    )
-    return load_scenario(path)

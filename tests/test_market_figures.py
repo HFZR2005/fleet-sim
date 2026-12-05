@@ -7,12 +7,8 @@ import numpy as np
 import pytest
 
 from fleet_sim.models.market import EquilibriumDiagnostics
-from fleet_sim.models.results import (
-    ConfidenceInterval,
-    MarketLevelResult,
-    MarketSweep,
-    MetricEstimate,
-)
+from fleet_sim.models.results import MarketLevelResult, MarketSweep
+from fleet_sim.models.statistics import ConfidenceInterval, MetricEstimate
 from fleet_sim.viz.market import (
     plot_added_load,
     plot_overload_by_penetration,
@@ -53,11 +49,9 @@ def _level(model: str, rho: float, m: float, penetration: float) -> MarketLevelR
         national_batteries=m,
         penetration=penetration,
         market=[_estimate("saving_per_battery_home_p_per_day", 50 - 10 * m / 1e6)],
-        joint_overload=overload,
-        replanned_overload=overload,
+        overload={"joint": overload, "replanned": overload},
         market_change=[],
-        joint_overload_change=[],
-        replanned_overload_change=[],
+        overload_change={"joint": [], "replanned": []},
         net_power_per_battery_home_kw=[1.0] * 4 + [-0.1] * 44,
         diagnostics=diagnostics,
     )

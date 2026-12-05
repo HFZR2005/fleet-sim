@@ -1,22 +1,24 @@
 """Calibration configuration for the price-curve pipeline.
 
-Validates ``calibration/price_curves.toml``.  Loading follows the same
-pattern as ``fleet_sim.scenario``.
+Validates ``calibration/price_curves.toml``, read through
+``fleet_sim.config_file``.
 """
 
 from __future__ import annotations
 
-import tomllib
 from datetime import date
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import (
     BaseModel,
     ConfigDict,
-    ValidationError,
+    Field,
     field_validator,
     model_validator,
 )
+
+from fleet_sim.config_file import load_toml_model
 
 
 class DataConfig(BaseModel):
@@ -27,14 +29,7 @@ class DataConfig(BaseModel):
     start: date
     end: date
     cache_dir: str
-    agile_regions: list[str]
-
-    @field_validator("agile_regions")
-    @classmethod
-    def at_least_one_region(cls, value: list[str]) -> list[str]:
-        if not value:
-            raise ValueError("agile_regions must not be empty")
-        return value
+    agile_regions: Annotated[list[str], Field(min_length=1)]
 
 
 class FuelCostConfig(BaseModel):
@@ -91,22 +86,8 @@ class ModelsConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    families: list[str]
-    targets: list[str]
-
-    @field_validator("families")
-    @classmethod
-    def at_least_one_family(cls, value: list[str]) -> list[str]:
-        if not value:
-            raise ValueError("families must not be empty")
-        return value
-
-    @field_validator("targets")
-    @classmethod
-    def at_least_one_target(cls, value: list[str]) -> list[str]:
-        if not value:
-            raise ValueError("targets must not be empty")
-        return value
+    families: Annotated[list[str], Field(min_length=1)]
+    targets: Annotated[list[str], Field(min_length=1)]
 
 
 class EvaluationConfig(BaseModel):
@@ -120,8 +101,8 @@ class EvaluationConfig(BaseModel):
 class ChosenConfig(BaseModel):
     """``[chosen]`` section: filled after the compare run.
 
-    Each name is ``target/family``.  ``main`` is the model later
-    milestones use; ``robustness`` lists the models their results are
+    Each name is ``target/family``.  ``main`` is the model market
+    runs use; ``robustness`` lists the models their results are
     checked against.
     """
 
@@ -156,13 +137,4 @@ class CalibrationConfig(BaseModel):
 
 def load_config(path: Path) -> CalibrationConfig:
     """Read and validate ``path`` as a ``CalibrationConfig``."""
-    if not path.is_file():
-        raise FileNotFoundError(f"config not found: {path}")
-    try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as exc:
-        raise ValueError(f"invalid TOML in {path}: {exc}") from exc
-    try:
-        return CalibrationConfig.model_validate(raw)
-    except ValidationError as exc:
-        raise ValueError(f"config validation failed for {path}: {exc}") from exc
+    return load_toml_model(path, CalibrationConfig, "calibration config")

@@ -7,25 +7,24 @@ from __future__ import annotations
 
 import itertools
 import json
-from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from fleet_sim.data.elexon_generation import load_elexon_wind
+from fleet_sim.data.fetch import Opener
 from fleet_sim.data.neso_demand import load_neso_demand
-from fleet_sim.data.residual_load import load_residual_load
 from fleet_sim.data.settlement import (
-    expected_periods,
     period_to_utc,
     settlement_periods_utc,
 )
+from fleet_sim.prices.residual_load import load_residual_load
 
 _FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def _neso_opener(calls: list[str]) -> Callable[[str], bytes]:
+def _neso_opener(calls: list[str]) -> Opener:
     """Serve the CKAN package listing, then the fixture CSV."""
     package = json.dumps(
         {"result": {"resources": [{"path": "https://example/demanddata_2023.csv"}]}}
@@ -39,7 +38,7 @@ def _neso_opener(calls: list[str]) -> Callable[[str], bytes]:
     return opener
 
 
-def _elexon_opener(calls: list[str]) -> Callable[[str], bytes]:
+def _elexon_opener(calls: list[str]) -> Opener:
     """Serve the same three-period fixture for every month."""
     fixture = (_FIXTURES / "elexon_wind_excerpt.json").read_bytes()
 
@@ -65,7 +64,7 @@ def test_settlement_periods_cover_the_local_day(
     day: date, periods: int, first_utc: datetime
 ) -> None:
     stamps = settlement_periods_utc(day)
-    assert len(stamps) == expected_periods(day) == periods
+    assert len(stamps) == periods
     assert stamps[0] == period_to_utc(day, 1) == first_utc
     assert all(b - a == timedelta(minutes=30) for a, b in itertools.pairwise(stamps))
 
@@ -147,8 +146,8 @@ def test_residual_load_hand_worked(tmp_path: Path) -> None:
         start_year=2023,
         end_year=2023,
         cache_dir=tmp_path,
-        opener_neso=_neso_opener([]),
-        opener_elexon=_elexon_opener([]),
+        neso_opener=_neso_opener([]),
+        elexon_opener=_elexon_opener([]),
     )
 
     stamps = [ts for ts, _ in results]

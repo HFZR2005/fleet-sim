@@ -10,17 +10,15 @@ Licence: Open Government Licence v3.0.
 from __future__ import annotations
 
 import re
-import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
-from collections.abc import Callable
 from datetime import date, timedelta
 from io import BytesIO
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-_DEFAULT_CACHE_DIR = Path(".cache") / "prices"
+from fleet_sim.data.fetch import PRICE_CACHE_DIR, Opener, fetch_url, write_atomically
 
 _LANDING_URL = (
     "https://www.ons.gov.uk/economy/economicoutputandproductivity"
@@ -49,7 +47,7 @@ def load_gas_prices(
     start_year: int,
     end_year: int,
     cache_dir: Path | None = None,
-    opener: Callable[[str], bytes] | None = None,
+    opener: Opener | None = None,
 ) -> list[GasPriceRow]:
     """Load daily gas SAP for *start_year* through *end_year* inclusive.
 
@@ -59,8 +57,8 @@ def load_gas_prices(
 
     Returns rows sorted by date, filtered to [start_year, end_year].
     """
-    directory = _DEFAULT_CACHE_DIR if cache_dir is None else cache_dir
-    fetch = _urlopen if opener is None else opener
+    directory = PRICE_CACHE_DIR if cache_dir is None else cache_dir
+    fetch = fetch_url if opener is None else opener
 
     xlsx_bytes = _get_xlsx(directory, fetch)
     all_rows = _parse_sap_xlsx(xlsx_bytes)
@@ -68,7 +66,7 @@ def load_gas_prices(
     return [row for row in all_rows if start_year <= row.price_date.year <= end_year]
 
 
-def _get_xlsx(cache_dir: Path, fetch: Callable[[str], bytes]) -> bytes:
+def _get_xlsx(cache_dir: Path, fetch: Opener) -> bytes:
     """Download the ONS SAP XLSX, caching on disk."""
     cache_path = cache_dir / "ons_gas_sap.xlsx"
 
@@ -78,7 +76,7 @@ def _get_xlsx(cache_dir: Path, fetch: Callable[[str], bytes]) -> bytes:
     landing_html = fetch(_LANDING_URL).decode("utf-8", errors="replace")
     xlsx_url = _find_latest_xlsx_url(landing_html)
     raw = fetch(xlsx_url)
-    _write_cache(cache_path, raw)
+    write_atomically(cache_path, raw)
     return raw
 
 
@@ -222,18 +220,3 @@ def _col_letter(ref: str) -> str:
 def _excel_serial_to_date(serial: int) -> date:
     """Convert an Excel serial number to a Python date."""
     return _EXCEL_EPOCH + timedelta(days=serial)
-
-
-def _write_cache(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_bytes(data)
-    tmp.replace(path)
-
-
-def _urlopen(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=60) as resp:
-        body = resp.read()
-    if not isinstance(body, bytes):
-        raise TypeError(f"ONS response was {type(body).__name__}, expected bytes")
-    return body

@@ -1,6 +1,6 @@
 ---
 covers:
-  - fleet/network.py
+  - network/flow.py
   - models/network.py
 ---
 

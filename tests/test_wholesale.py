@@ -19,7 +19,7 @@ from fleet_sim.data.agile_formula import (
     version_date_ranges,
 )
 from fleet_sim.data.agile_history import HistoricalAgileSource, load_agile_rates
-from fleet_sim.data.wholesale import invert_rates
+from fleet_sim.prices.wholesale import invert_rates
 
 _VERSIONS = {v.product_code: v for v in AGILE_VERSIONS}
 _V18 = _VERSIONS["AGILE-18-02-21"]
@@ -157,7 +157,7 @@ def test_invert_undoes_the_epg_adjustment_in_region_c(
     ("start", "end", "discount", "message"),
     [
         (date(2023, 1, 1), date(2022, 12, 31), 1.0, "start 2023-01-01 is after end"),
-        (date(2022, 10, 1), date(2022, 12, 31), 0.0, "discount must be positive"),
+        (date(2022, 10, 1), date(2022, 12, 31), 0.0, "Input should be greater than 0"),
     ],
 )
 def test_epg_adjustment_rejects_invalid_values(

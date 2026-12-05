@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import matplotlib.colors as mcolors
+import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.collections import PolyCollection
 from matplotlib.patches import StepPatch
@@ -13,7 +14,6 @@ from fleet_sim.viz.network import (
     plot_overload_curve,
     plot_transformer_day,
     plot_utilisation_distribution,
-    read_overload_curve,
     read_transformer_day,
     read_utilisation_distribution,
 )
@@ -43,15 +43,12 @@ def _frames_path(tmp_path: Path) -> Path:
 # ------------------------------------------------------------------
 
 
-def test_overload_curve_reads_fixture(tmp_path: Path) -> None:
-    # The fixture has 3 penetrations: 0%, 50%, 100%.
-    # overloaded_share means: 0.0, 0.5, 1.0.
-    series = read_overload_curve(_FIXTURE)
-
-    assert series.penetrations == [0.0, 0.5, 1.0]
-    assert series.bands[0] == (0.0, 0.0, 0.0)
-    assert series.bands[1] == (0.5, 0.3, 0.7)
-    assert series.bands[2] == (1.0, 1.0, 1.0)
+def test_overload_curve_draws_one_series(tmp_path: Path) -> None:
+    series = OverloadSeries(
+        "ρ = 0",
+        [0.0, 0.5, 1.0],
+        [(0.0, 0.0, 0.0), (0.5, 0.3, 0.7), (1.0, 1.0, 1.0)],
+    )
 
     figure = plot_overload_curve([series])
 
@@ -176,15 +173,15 @@ def _step_colour(ax: Axes, label: str) -> str:
 
 def _hline_present(ax: Axes, y: float) -> bool:
     for line in ax.get_lines():
-        ydata = line.get_ydata()
-        if len(ydata) == 2 and all(abs(v - y) < 1e-9 for v in ydata):
+        ydata = np.asarray(line.get_ydata(), dtype=float)
+        if len(ydata) == 2 and bool(np.all(np.abs(ydata - y) < 1e-9)):
             return True
     return False
 
 
 def _vline_present(ax: Axes, x: float) -> bool:
     for line in ax.get_lines():
-        xdata = line.get_xdata()
-        if len(xdata) == 2 and all(abs(v - x) < 1e-9 for v in xdata):
+        xdata = np.asarray(line.get_xdata(), dtype=float)
+        if len(xdata) == 2 and bool(np.all(np.abs(xdata - x) < 1e-9)):
             return True
     return False

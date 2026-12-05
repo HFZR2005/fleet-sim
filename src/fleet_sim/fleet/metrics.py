@@ -6,12 +6,10 @@ a solved day. They do not solve one.
 
 from collections.abc import Sequence
 
-from fleet_sim.fleet.network import ROOT_NODE_ID
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.fleet import FleetDay
 from fleet_sim.models.results import FleetMetrics
-
-# (DT) in docs/formulation.md.
-_HOURS_PER_SLOT = 0.5
+from fleet_sim.network.flow import ROOT_NODE_ID
 
 
 def fleet_metrics(day: FleetDay, price_p_per_kwh: Sequence[float]) -> FleetMetrics:
@@ -89,7 +87,7 @@ def _saving_pence(
     demand_kw: Sequence[float], price_p_per_kwh: Sequence[float], cost_pence: float
 ) -> float:
     no_battery = sum(
-        price * demand * _HOURS_PER_SLOT
+        price * demand * HOURS_PER_SLOT
         for price, demand in zip(price_p_per_kwh, demand_kw, strict=True)
     )
     return no_battery - cost_pence

@@ -14,14 +14,13 @@ from __future__ import annotations
 import csv
 import io
 import json
-import urllib.request
-from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-_DEFAULT_CACHE_DIR = Path(".cache") / "prices"
+from fleet_sim.data.fetch import PRICE_CACHE_DIR, Opener, fetch_url, write_atomically
+
 _DATASET_ID = "8f2fe0af-871c-488d-8bad-960426f24601"
 _PACKAGE_URL = (
     "https://api.neso.energy/api/3/action/datapackage_show?id=historic-demand-data"
@@ -57,11 +56,11 @@ def load_neso_demand(
     *,
     year: int,
     cache_dir: Path | None = None,
-    opener: Callable[[str], bytes] | None = None,
+    opener: Opener | None = None,
 ) -> list[NesoDemandRow]:
     """Load NESO demand data for one year, caching the raw CSV on disk."""
-    directory = _DEFAULT_CACHE_DIR if cache_dir is None else cache_dir
-    fetch = _urlopen if opener is None else opener
+    directory = PRICE_CACHE_DIR if cache_dir is None else cache_dir
+    fetch = fetch_url if opener is None else opener
     cache_path = directory / f"neso_demand_{year}.csv"
 
     if cache_path.is_file():
@@ -69,12 +68,12 @@ def load_neso_demand(
     else:
         url = _csv_url_for_year(year, fetch)
         raw = fetch(url)
-        _write_cache(cache_path, raw)
+        write_atomically(cache_path, raw)
 
     return _parse_csv(raw, year)
 
 
-def _csv_url_for_year(year: int, fetch: Callable[[str], bytes]) -> str:
+def _csv_url_for_year(year: int, fetch: Opener) -> str:
     """Discover the CSV download URL for *year* via the CKAN API."""
     body = fetch(_PACKAGE_URL)
     try:
@@ -186,18 +185,3 @@ def _parse_date(value: str) -> date:
         year_format = "%Y" if len(parts[2]) == 4 else "%y"
         return _dt.strptime(value, f"%d-%b-{year_format}").date()
     return date.fromisoformat(value)
-
-
-def _write_cache(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_bytes(data)
-    tmp.replace(path)
-
-
-def _urlopen(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=30) as resp:
-        body = resp.read()
-    if not isinstance(body, bytes):
-        raise TypeError(f"NESO response was {type(body).__name__}, expected bytes")
-    return body

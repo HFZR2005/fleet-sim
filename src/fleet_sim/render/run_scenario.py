@@ -1,72 +1,74 @@
 """Rich view of a ``run-scenario`` result."""
 
-from collections.abc import Sequence
 from pathlib import Path
 
 from rich.console import Console, Group
 from rich.table import Table
 from rich.text import Text
 
-from fleet_sim.models.results import (
+from fleet_sim.models.market import (
+    MARKET_METRICS,
+    EquilibriumDiagnostics,
+    MarketMetrics,
+)
+from fleet_sim.models.network import ReplicationOverload
+from fleet_sim.models.results import FleetMetrics, MarketSweep
+from fleet_sim.models.runs import MarketRun, NetworkRun, PlainRun, ScenarioRun
+from fleet_sim.models.statistics import (
     ConfidenceInterval,
-    MarketSweep,
     MetricEstimate,
     PairedDifference,
-    ScenarioRun,
+    find_metric,
 )
 
-_LABELS = {
-    "peak_demand_kw": "Peak demand (kW)",
-    "peak_demand_without_battery_kw": "Peak without batteries (kW)",
-    "peak_to_average_ratio": "Peak-to-average ratio",
-    "coincidence_factor": "Coincidence factor",
-    "total_savings_pence": "Total saving (pence)",
-    "savings_per_home_pence": "Saving per home (pence)",
-    "transformers_overloaded_share": "Transformers overloaded",
-    "mean_peak_utilisation": "Mean peak utilisation",
-    "worst_peak_utilisation": "Worst peak utilisation",
-    "total_overload_energy_kwh": "Total overload energy (kWh)",
-    "hidden_overload_share": "Hidden overload share",
-}
-
 _OVERLOADED = "transformers_overloaded_share"
-_MARKET_LABELS = {
-    "peak_added_load_gw": "Peak added load (GW)",
-    "peak_added_load_hour": "Peak hour",
-    "saving_per_battery_home_p_per_day": "Saving per battery home (p/day)",
-    "non_battery_price_change_p_per_day": "Price change, no battery (p/day)",
-    "mean_charge_price_p_per_kwh": "Charging price (p/kWh)",
-    "mean_discharge_price_p_per_kwh": "Discharging price (p/kWh)",
-}
+_ALLOCATION_LABELS = {"joint": "Joint", "replanned": "Re-planned"}
 
 
 def run_scenario_view(result: ScenarioRun) -> Group:
     """Each metric's interval, then the files the run wrote."""
-    prefix = "STUB " if result.stubs else ""
+    stubs = [] if isinstance(result, PlainRun) else result.stubs
+    prefix = "STUB " if stubs else ""
     heading = Text(
         f"{prefix}{result.n_homes} homes, region {result.region}, "
         f"{result.start.isoformat()} to {result.end.isoformat()}, "
         f"{result.replications} replications, {result.mode}"
     )
     blocks: list[Table | Text] = [heading]
-    if result.metrics:
-        title = "STUB overload" if result.stubs else "Scenario"
-        blocks.append(_metric_table(title, result.metrics))
-    if result.without_batteries:
-        blocks.append(_metric_table("Without batteries", result.without_batteries))
-    if result.diversity:
-        blocks.append(_difference_table("Diverse minus identical", result.diversity))
-    if result.battery:
-        blocks.append(_difference_table("With batteries minus without", result.battery))
-    if len(result.levels) > 1:
-        blocks.append(_penetration_table(result))
-    if len(result.network_levels) > 1:
-        blocks.append(_network_penetration_table(result))
-    if result.market is not None:
-        blocks.extend(_market_blocks(result.market, stubbed=bool(result.stubs)))
-    if result.stubs:
+    figures: list[tuple[str, Path]]
+    match result:
+        case PlainRun():
+            blocks.append(_metric_table("Scenario", result.metrics))
+            blocks.append(_metric_table("Without batteries", result.without_batteries))
+            blocks.append(
+                _difference_table("Diverse minus identical", result.diversity)
+            )
+            blocks.append(
+                _difference_table("With batteries minus without", result.battery)
+            )
+            if len(result.levels) > 1:
+                blocks.append(_penetration_table(result))
+            figures = [
+                ("Diversity figure", result.diversity_figure),
+                ("Penetration figure", result.penetration_figure),
+            ]
+        case NetworkRun():
+            title = "STUB overload" if stubs else "Scenario"
+            blocks.append(_metric_table(title, result.metrics))
+            blocks.append(_metric_table("Without batteries", result.without_batteries))
+            blocks.append(
+                _difference_table("With batteries minus without", result.battery)
+            )
+            if len(result.levels) > 1:
+                blocks.append(_network_penetration_table(result))
+            figures = [("Overload figure", result.overload_figure)]
+        case MarketRun():
+            blocks.extend(_market_blocks(result.sweep, stubbed=bool(stubs)))
+            figures = [("Diagnostics", result.diagnostics_path)]
+            figures += [("Market figure", figure) for figure in result.figures]
+    if stubs:
         listed = Text("Active stubs", style="bold")
-        listed.append("\n" + "\n".join(result.stubs))
+        listed.append("\n" + "\n".join(stubs))
         blocks.append(listed)
     blocks.extend(
         [
@@ -75,16 +77,7 @@ def run_scenario_view(result: ScenarioRun) -> Group:
             _path_line("Metrics", result.metrics_path),
         ]
     )
-    if result.diversity_figure is not None:
-        blocks.append(_path_line("Diversity figure", result.diversity_figure))
-    if result.penetration_figure is not None:
-        blocks.append(_path_line("Penetration figure", result.penetration_figure))
-    if result.overload_figure is not None:
-        blocks.append(_path_line("Overload figure", result.overload_figure))
-    if result.diagnostics_path is not None:
-        blocks.append(_path_line("Diagnostics", result.diagnostics_path))
-    for figure in result.market_figures:
-        blocks.append(_path_line("Market figure", figure))
+    blocks.extend(_path_line(label, path) for label, path in figures)
     return Group(*blocks)
 
 
@@ -108,24 +101,20 @@ def _market_blocks(sweep: MarketSweep, *, stubbed: bool) -> list[Table | Text]:
     change = Table(title=f"{prefix}Market measures, change from M = 0")
     for table in (market, change):
         _point_columns(table)
-        for label in _MARKET_LABELS.values():
+        for label in (_label(name) for name in MARKET_METRICS):
             table.add_column(label, justify="right")
     overload = Table(title=f"{prefix}Transformers overloaded")
     _point_columns(overload)
-    for heading in ("Joint", "Change", "Re-planned", "Change"):
-        overload.add_column(heading, justify="right")
+    allocations = list(sweep.levels[0].overload)
+    for allocation in allocations:
+        overload.add_column(
+            _ALLOCATION_LABELS.get(allocation, allocation), justify="right"
+        )
+        overload.add_column("Change", justify="right")
     diagnostics = Table(title=f"{prefix}Diagnostics (worst over replications, days)")
     _point_columns(diagnostics)
-    for heading in (
-        "Linearisation error (p/kWh)",
-        "(MODE) breaks",
-        "Largest re-plan saving (p)",
-        "Total re-plan saving (p)",
-        "Tolerance",
-        "Re-planned load difference (GW)",
-        "Out-of-range slots",
-    ):
-        diagnostics.add_column(heading, justify="right")
+    for name in EquilibriumDiagnostics.model_fields:
+        diagnostics.add_column(_label(name), justify="right")
 
     for level in sweep.levels:
         point = (
@@ -134,16 +123,23 @@ def _market_blocks(sweep: MarketSweep, *, stubbed: bool) -> list[Table | Text]:
             f"{level.national_batteries / 1e6:g}",
             f"{100 * level.penetration:.0f}%",
         )
-        values = {m.metric: m.interval for m in level.market}
-        changes = {m.metric: m.interval for m in level.market_change}
-        market.add_row(*point, *(_ci(values.get(name)) for name in _MARKET_LABELS))
-        change.add_row(*point, *(_ci(changes.get(name)) for name in _MARKET_LABELS))
+        market.add_row(
+            *point, *(_ci(find_metric(level.market, name)) for name in MARKET_METRICS)
+        )
+        change.add_row(
+            *point,
+            *(_ci(find_metric(level.market_change, name)) for name in MARKET_METRICS),
+        )
         overload.add_row(
             *point,
-            _ci(_find(level.joint_overload, _OVERLOADED)),
-            _ci(_find(level.joint_overload_change, _OVERLOADED)),
-            _ci(_find(level.replanned_overload, _OVERLOADED)),
-            _ci(_find(level.replanned_overload_change, _OVERLOADED)),
+            *(
+                _ci(find_metric(rows, _OVERLOADED))
+                for allocation in allocations
+                for rows in (
+                    level.overload[allocation],
+                    level.overload_change[allocation],
+                )
+            ),
         )
         d = level.diagnostics
         diagnostics.add_row(
@@ -175,12 +171,6 @@ def _point_columns(table: Table) -> None:
         table.add_column(heading)
 
 
-def _find(
-    rows: Sequence[MetricEstimate | PairedDifference], name: str
-) -> ConfidenceInterval | None:
-    return next((row.interval for row in rows if row.metric == name), None)
-
-
 def _metric_table(title: str, rows: list[MetricEstimate]) -> Table:
     table = Table(title=title)
     table.add_column("Measure")
@@ -203,42 +193,38 @@ def _difference_table(title: str, rows: list[PairedDifference]) -> Table:
     return table
 
 
-def _penetration_table(result: ScenarioRun) -> Table:
+def _penetration_table(result: PlainRun) -> Table:
     table = Table(title="Penetration")
     table.add_column("Penetration")
     table.add_column("Peak demand (kW)", justify="right")
     table.add_column("Low", justify="right")
     table.add_column("High", justify="right")
     for level in result.levels:
-        interval = next(
-            row.interval for row in level.metrics if row.metric == "peak_demand_kw"
-        )
+        interval = find_metric(level.metrics, "peak_demand_kw").interval
         table.add_row(f"{100 * level.penetration:.0f}%", *_bounds(interval))
     return table
 
 
-def _network_penetration_table(result: ScenarioRun) -> Table:
+def _network_penetration_table(result: NetworkRun) -> Table:
     table = Table(title="Network overload by penetration")
     table.add_column("Penetration")
     table.add_column("Overloaded share", justify="right")
     table.add_column("Mean utilisation", justify="right")
     table.add_column("Overload energy (kWh)", justify="right")
     table.add_column("Hidden share", justify="right")
-    for level in result.network_levels:
-        by_name = {m.metric: m.interval for m in level.metrics}
+    for level in result.levels:
         table.add_row(
             f"{100 * level.penetration:.0f}%",
-            _ci(by_name.get("transformers_overloaded_share")),
-            _ci(by_name.get("mean_peak_utilisation")),
-            _ci(by_name.get("total_overload_energy_kwh")),
-            _ci(by_name.get("hidden_overload_share")),
+            _ci(find_metric(level.metrics, "transformers_overloaded_share")),
+            _ci(find_metric(level.metrics, "mean_peak_utilisation")),
+            _ci(find_metric(level.metrics, "total_overload_energy_kwh")),
+            _ci(find_metric(level.metrics, "hidden_overload_share")),
         )
     return table
 
 
-def _ci(interval: ConfidenceInterval | None) -> str:
-    if interval is None:
-        return ""
+def _ci(row: MetricEstimate | PairedDifference) -> str:
+    interval = row.interval
     return f"{interval.mean:.2f} ({interval.low:.2f}–{interval.high:.2f})"
 
 
@@ -247,7 +233,17 @@ def _bounds(interval: ConfidenceInterval) -> tuple[str, str, str]:
 
 
 def _label(metric: str) -> str:
-    return _LABELS.get(metric, metric)
+    """The title on the measure's field, or its name if it has none."""
+    for model in (
+        FleetMetrics,
+        ReplicationOverload,
+        MarketMetrics,
+        EquilibriumDiagnostics,
+    ):
+        field = model.model_fields.get(metric)
+        if field is not None and field.title is not None:
+            return field.title
+    return metric
 
 
 def _path_line(label: str, path: Path) -> Text:

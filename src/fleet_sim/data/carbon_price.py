@@ -16,14 +16,12 @@ from __future__ import annotations
 import csv
 import io
 import re
-import urllib.request
-from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-_DEFAULT_CACHE_DIR = Path(".cache") / "prices"
+from fleet_sim.data.fetch import PRICE_CACHE_DIR, Opener, fetch_url, write_atomically
 
 _CCM_URL = (
     "https://www.gov.uk/government/publications"
@@ -86,7 +84,7 @@ def load_carbon_prices(
     end_year: int,
     include_carbon_price_support: bool,
     cache_dir: Path | None = None,
-    opener: Callable[[str], bytes] | None = None,
+    opener: Opener | None = None,
 ) -> list[CarbonPriceRow]:
     """Load monthly carbon prices for *start_year* through *end_year*.
 
@@ -98,8 +96,8 @@ def load_carbon_prices(
     When *include_carbon_price_support* is ``True``, the CPS rate
     for each month is looked up and included; otherwise it is zero.
     """
-    directory = _DEFAULT_CACHE_DIR if cache_dir is None else cache_dir
-    fetch = _urlopen if opener is None else opener
+    directory = PRICE_CACHE_DIR if cache_dir is None else cache_dir
+    fetch = fetch_url if opener is None else opener
 
     ets_prices: dict[date, float] = {}
 
@@ -157,7 +155,7 @@ def cps_rate_for(month_start: date) -> float:
 
 def _load_uk_ets(
     cache_dir: Path,
-    fetch: Callable[[str], bytes],
+    fetch: Opener,
 ) -> dict[date, float]:
     """Download and parse UK ETS monthly averages from gov.uk."""
     cache_path = cache_dir / "uk_ets_monthly.html"
@@ -167,7 +165,7 @@ def _load_uk_ets(
     else:
         raw = fetch(_CCM_URL)
         html = raw.decode("utf-8", errors="replace")
-        _write_cache_text(cache_path, html)
+        write_atomically(cache_path, html.encode())
 
     return parse_ccm_html(html)
 
@@ -305,18 +303,3 @@ def parse_eu_ets_csv(text: str) -> dict[date, float]:
 
 def _strip_tags(html: str) -> str:
     return re.sub(r"<[^>]+>", "", html).strip()
-
-
-def _write_cache_text(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(path)
-
-
-def _urlopen(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=60) as resp:
-        body = resp.read()
-    if not isinstance(body, bytes):
-        raise TypeError(f"response was {type(body).__name__}, expected bytes")
-    return body

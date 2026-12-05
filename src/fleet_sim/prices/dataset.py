@@ -14,17 +14,25 @@ year is only ever returned by ``final_test_split``.
 from __future__ import annotations
 
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from statistics import fmean
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PositiveInt,
+    model_validator,
+)
 
-from fleet_sim.data.fuel_cost import compute_fuel_cost
-from fleet_sim.data.residual_load import load_residual_load
 from fleet_sim.data.settlement import settlement_periods_utc
-from fleet_sim.data.wholesale import invert_rates
+from fleet_sim.models.prices import civil_days
 from fleet_sim.prices.config import CalibrationConfig, SplitSpec
+from fleet_sim.prices.fuel_cost import compute_fuel_cost
+from fleet_sim.prices.residual_load import load_residual_load
+from fleet_sim.prices.wholesale import invert_rates
 
 
 class PriceObservation(BaseModel):
@@ -43,14 +51,7 @@ class PriceObservation(BaseModel):
     wholesale_upper_gbp_per_mwh: float | None
     residual_load_gw: float
     fuel_cost_gbp_per_mwh: float
-    year: int
-
-    @field_validator("year")
-    @classmethod
-    def year_positive(cls, value: int) -> int:
-        if value < 1:
-            raise ValueError(f"year must be positive (got {value})")
-        return value
+    year: PositiveInt
 
     @model_validator(mode="after")
     def year_matches_timestamp(self) -> PriceObservation:
@@ -124,15 +125,8 @@ class PriceDataset(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    observations: list[PriceObservation]
+    observations: Annotated[list[PriceObservation], Field(min_length=1)]
     drops: list[YearDrops]
-
-    @field_validator("observations")
-    @classmethod
-    def not_empty(cls, value: list[PriceObservation]) -> list[PriceObservation]:
-        if not value:
-            raise ValueError("observations must not be empty")
-        return value
 
     @property
     def years(self) -> list[int]:
@@ -212,8 +206,7 @@ def build_dataset(config: CalibrationConfig) -> PriceDataset:
 
     counts: dict[int, Counter[str]] = {}
     observations: list[PriceObservation] = []
-    day = data.start
-    while day <= data.end:
+    for day in civil_days(data.start, data.end):
         for stamp in settlement_periods_utc(day):
             year_counts = counts.setdefault(stamp.year, Counter())
             year_counts["expected"] += 1
@@ -238,7 +231,6 @@ def build_dataset(config: CalibrationConfig) -> PriceDataset:
                         year=stamp.year,
                     )
                 )
-        day += timedelta(days=1)
 
     if not observations:
         raise ValueError(

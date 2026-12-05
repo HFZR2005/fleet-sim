@@ -4,9 +4,10 @@ The schedule stays inside the one-home constraints in ``docs/formulation.md``:
 (SOC), (SOC-BOUNDS), (POWER-BOUNDS), (BALANCE), (TERMINAL), and (MODE).
 """
 
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.home import BatterySpec, HomeDay, Schedule
 from fleet_sim.models.results import ComparisonReport
-from fleet_sim.optimise.home import SLOT_HOURS, optimise_home
+from fleet_sim.optimise.home import optimise_home
 
 # Bills within this many pence are the same saving. Flat prices make the
 # optimiser's saving zero, and the share would otherwise divide by zero.
@@ -120,7 +121,7 @@ def _slot_roles(prices: list[float], n: int) -> tuple[set[int], set[int]]:
 def _future_charge_kwh(day: HomeDay, charge_at: set[int]) -> list[float]:
     """Store energy, in kWh, that later charge slots can still add."""
     battery = day.battery
-    per_slot = battery.eta_charge * battery.max_charge_kw * SLOT_HOURS
+    per_slot = battery.eta_charge * battery.max_charge_kw * HOURS_PER_SLOT
     room = [0.0] * (len(day.demand_kw) + 1)
     for slot in range(len(day.demand_kw) - 1, -1, -1):
         room[slot] = room[slot + 1]
@@ -141,7 +142,7 @@ def _future_discharge_kwh(day: HomeDay, discharge_at: set[int]) -> list[float]:
         room[slot] = room[slot + 1]
         if slot in discharge_at:
             power_kw = min(battery.max_discharge_kw, day.demand_kw[slot])
-            room[slot] += power_kw * SLOT_HOURS / battery.eta_discharge
+            room[slot] += power_kw * HOURS_PER_SLOT / battery.eta_discharge
     return room
 
 
@@ -156,7 +157,7 @@ def _charge_kw(battery: BatterySpec, soc: float, later_discharge_kwh: float) -> 
     room_kwh = later_discharge_kwh - surplus_kwh
     if room_kwh <= 0.0:
         return 0.0
-    per_kw = battery.eta_charge * SLOT_HOURS
+    per_kw = battery.eta_charge * HOURS_PER_SLOT
     headroom_kw = (1.0 - soc) * battery.capacity_kwh / per_kw
     terminal_kw = room_kwh / per_kw
     return max(0.0, min(battery.max_charge_kw, headroom_kw, terminal_kw))
@@ -178,7 +179,7 @@ def _discharge_kw(
     removable_kwh = surplus_kwh + later_charge_kwh
     if removable_kwh <= 0.0:
         return 0.0
-    stored_per_kw = SLOT_HOURS / battery.eta_discharge
+    stored_per_kw = HOURS_PER_SLOT / battery.eta_discharge
     available_kw = soc * battery.capacity_kwh / stored_per_kw
     terminal_kw = removable_kwh / stored_per_kw
     power_kw = min(battery.max_discharge_kw, demand_kw)
@@ -196,8 +197,8 @@ def _next_soc(
     updated = (
         soc
         + (
-            battery.eta_charge * charge_kw * SLOT_HOURS
-            - discharge_kw * SLOT_HOURS / battery.eta_discharge
+            battery.eta_charge * charge_kw * HOURS_PER_SLOT
+            - discharge_kw * HOURS_PER_SLOT / battery.eta_discharge
         )
         / battery.capacity_kwh
     )
@@ -214,7 +215,7 @@ def _bill_pence(price_p_per_kwh: list[float], grid_import_kw: list[float]) -> fl
     With no battery, ``grid_import_kw`` is ``demand_kw``.
     """
     return sum(
-        price * imported * SLOT_HOURS
+        price * imported * HOURS_PER_SLOT
         for price, imported in zip(price_p_per_kwh, grid_import_kw, strict=True)
     )
 

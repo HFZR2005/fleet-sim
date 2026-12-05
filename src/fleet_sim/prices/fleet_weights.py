@@ -21,10 +21,10 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
+from fleet_sim.experiments.scenario import collect_days, load_scenario
 from fleet_sim.models.frames import Frame
-from fleet_sim.models.prices import PriceSeries, require_gsp_region
+from fleet_sim.models.prices import PriceSeries, civil_days, require_gsp_region
 from fleet_sim.models.scenario import Scenario
-from fleet_sim.scenario import collect_days, load_scenario
 
 Simulate = Callable[[Scenario, PriceSource], list[Frame]]
 """Solve ``scenario`` over its whole date range and return its frames."""
@@ -89,13 +89,11 @@ def fleet_charging(
     scenario = load_scenario(scenario_path)
     prices: dict[date, PriceSeries] = {}
     skipped: list[date] = []
-    day = start
-    while day <= end:
+    for day in civil_days(start, end):
         try:
             prices[day] = price_source.load(day, scenario.region)
         except ValueError:
             skipped.append(day)
-        day += timedelta(days=1)
 
     loaded = _LoadedPrices(prices)
     stamps: list[datetime] = []
@@ -135,7 +133,7 @@ def uncoordinated(pool_path: Path, *, max_households: int = 100) -> Simulate:
         levels = scenario.penetration_levels()
         if len(levels) != 1:
             raise ValueError("the weighting scenario must name one penetration")
-        _days, _fallbacks, frames = collect_days(
+        _days, frames = collect_days(
             scenario,
             pool=pool,
             price_source=price_source,

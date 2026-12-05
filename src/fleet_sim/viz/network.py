@@ -5,7 +5,6 @@ Figure 2: one transformer's day — flow vs demand vs limit.
 Figure 3: distribution of peak utilisation across transformers.
 """
 
-import json
 from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
@@ -16,6 +15,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
 from fleet_sim.fleet.frames import read_frames
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.viz.style import (
     BAND_ALPHA,
     IMPORT_WITH_BATTERY,
@@ -30,9 +30,6 @@ from fleet_sim.viz.style import (
     apply_style,
     style_axes,
 )
-
-_HOURS_PER_SLOT = 0.5
-
 
 # ---------------------------------------------------------------------------
 # Figure 1: overloaded share vs penetration
@@ -58,30 +55,6 @@ class OverloadSeries:
         self.label = label
         self.penetrations = penetrations
         self.bands = bands
-
-
-def read_overload_curve(path: Path) -> OverloadSeries:
-    """Read ``transformers_overloaded_share`` from a milestone-4 JSON."""
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict):
-        raise TypeError("saved results must be an object")
-    levels = payload.get("network_levels")
-    if not isinstance(levels, list):
-        raise TypeError("network_levels must be a list")
-    penetrations: list[float] = []
-    bands: list[tuple[float, float, float]] = []
-    for level in levels:
-        if not isinstance(level, dict):
-            raise TypeError("each level must be an object")
-        penetrations.append(float(level["penetration"]))
-        for metric in level["metrics"]:
-            if metric["metric"] == "transformers_overloaded_share":
-                iv = metric["interval"]
-                bands.append((float(iv["mean"]), float(iv["low"]), float(iv["high"])))
-                break
-        else:
-            raise ValueError("level has no transformers_overloaded_share")
-    return OverloadSeries(label="ρ = 0", penetrations=penetrations, bands=bands)
 
 
 def plot_overload_curve(series: Sequence[OverloadSeries]) -> Figure:
@@ -207,7 +180,7 @@ def plot_transformer_day(data: TransformerDay) -> Figure:
     FigureCanvasAgg(figure)
     ax = figure.subplots()
     n_slots = len(data.flow_kw)
-    edges = [_HOURS_PER_SLOT * i for i in range(n_slots + 1)]
+    edges = [HOURS_PER_SLOT * i for i in range(n_slots + 1)]
 
     ax.stairs(
         data.demand_kw,

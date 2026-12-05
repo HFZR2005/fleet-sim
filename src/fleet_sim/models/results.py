@@ -1,24 +1,21 @@
-"""Numbers reduced from one or more solved days."""
+"""What each experiment returns: numbers reduced from solved days.
+
+A day's or a replication's metrics, and the intervals an experiment builds
+from them, from the plain experiment's sweep to the market's.
+"""
 
 from datetime import date
-from pathlib import Path
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from fleet_sim.models.demand import DemandFallback
 from fleet_sim.models.fleet import FleetDay
-from fleet_sim.models.market import EquilibriumDiagnostics
-from fleet_sim.models.scenario import RunMetadata
-
-ComparisonName = Literal[
-    "with_batteries",
-    "without_batteries",
-    "diverse",
-    "identical",
-    "in_the_loop",
-    "historical_prices",
-]
+from fleet_sim.models.frames import Frame
+from fleet_sim.models.market import DiagnosticsRecord, EquilibriumDiagnostics
+from fleet_sim.models.statistics import (
+    ConfidenceInterval,
+    MetricEstimate,
+    PairedDifference,
+)
 
 
 class FleetMetrics(BaseModel):
@@ -26,14 +23,25 @@ class FleetMetrics(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    peak_demand_kw: float
+    peak_demand_kw: float = Field(title="Peak demand (kW)")
     peak_slot: int
-    peak_demand_without_battery_kw: float
+    peak_demand_without_battery_kw: float = Field(title="Peak without batteries (kW)")
     peak_slot_without_battery: int
-    peak_to_average_ratio: float
-    coincidence_factor: float
-    total_savings_pence: float
-    savings_per_home_pence: float
+    peak_to_average_ratio: float = Field(title="Peak-to-average ratio")
+    coincidence_factor: float = Field(title="Coincidence factor")
+    total_savings_pence: float = Field(title="Total saving (pence)")
+    savings_per_home_pence: float = Field(title="Saving per home (pence)")
+
+
+FLEET_METRICS = (
+    "peak_demand_kw",
+    "peak_demand_without_battery_kw",
+    "peak_to_average_ratio",
+    "coincidence_factor",
+    "total_savings_pence",
+    "savings_per_home_pence",
+)
+"""The fields of ``FleetMetrics`` reported as intervals; the peak slots are not."""
 
 
 class DayMetrics(BaseModel):
@@ -99,54 +107,7 @@ class ComparisonReport(BaseModel):
     rule_savings_share: float
 
 
-class ScenarioResult(BaseModel):
-    """The master-seed pass, and the trial days that had to fall back."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    metadata: RunMetadata
-    days: list[DayMetrics]
-    fallbacks: list[DemandFallback]
-
-
-class ConfidenceInterval(BaseModel):
-    """A t-interval for the mean of independent replications.
-
-    ``low`` and ``high`` are the ends of the interval at ``level``. With
-    the usual 0.95, they are mean ± t * s / sqrt(R), and t is the 0.975
-    quantile of a t distribution with R - 1 degrees of freedom.
-    """
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    level: float
-    mean: float
-    low: float
-    high: float
-    replications: int
-
-
-class MetricEstimate(BaseModel):
-    """One metric of the scenario as it was written."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    metric: str
-    interval: ConfidenceInterval
-
-
-class PairedDifference(BaseModel):
-    """The interval for the mean of ``left - right``, paired by seed."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    metric: str
-    left: ComparisonName
-    right: ComparisonName
-    interval: ConfidenceInterval
-
-
-class ExperimentReport(BaseModel):
+class PlainExperiment(BaseModel):
     """Replication means for the scenario, and the two paired comparisons.
 
     ``battery`` is with batteries minus without, in the scenario's mode.
@@ -165,7 +126,7 @@ class ExperimentReport(BaseModel):
     diversity: list[PairedDifference]
 
 
-class LevelResult(BaseModel):
+class PenetrationLevelResult(BaseModel):
     """Intervals for one penetration, over the replications."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -201,7 +162,7 @@ class PenetrationSweep(BaseModel):
 
     master_seed: int
     seeds: list[int]
-    levels: list[LevelResult]
+    levels: list[PenetrationLevelResult]
     crossing: PeakCrossing
 
 
@@ -244,10 +205,10 @@ class MarketLevelResult(BaseModel):
     """One (price model, ρ, M, local penetration) point of a market run.
 
     ``market`` holds the market measures (``docs/formulation.md``, Market
-    measures). ``joint_overload`` and ``replanned_overload`` are the
-    milestone-4 overload metrics under each allocation of b*. Each
-    ``*_change`` is the paired difference from M = 0 on the same fleets,
-    topology and days: in the loop minus historical prices.
+    measures). ``overload`` holds the transformer overload metrics under
+    each allocation of b*, keyed by the allocation's name. Each ``*_change``
+    is the paired difference from M = 0 on the same fleets, topology and
+    days: in the loop minus historical prices.
     ``net_power_per_battery_home_kw`` is the mean over replications of the
     net power per battery home in each slot. ``diagnostics`` is the worst of
     each diagnostic over every replication and day: the largest error and
@@ -261,11 +222,9 @@ class MarketLevelResult(BaseModel):
     national_batteries: float
     penetration: float
     market: list[MetricEstimate]
-    joint_overload: list[MetricEstimate]
-    replanned_overload: list[MetricEstimate]
+    overload: dict[str, list[MetricEstimate]]
     market_change: list[PairedDifference]
-    joint_overload_change: list[PairedDifference]
-    replanned_overload_change: list[PairedDifference]
+    overload_change: dict[str, list[PairedDifference]]
     net_power_per_battery_home_kw: list[float]
     diagnostics: EquilibriumDiagnostics
 
@@ -293,33 +252,28 @@ class MarketSweep(BaseModel):
     levels: list[MarketLevelResult]
 
 
-class ScenarioRun(BaseModel):
-    """What ``run-scenario`` printed and where it wrote."""
+class NetworkExperiment(BaseModel):
+    """A ``[network]`` scenario's overload intervals, and the frames to save.
+
+    ``frames`` are replication 0 at the highest penetration.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    n_homes: int
-    region: str
-    start: date
-    end: date
-    replications: int
-    mode: str
-    penetration: float
-    metrics: list[MetricEstimate]
-    without_batteries: list[MetricEstimate]
-    diversity: list[PairedDifference]
-    battery: list[PairedDifference]
-    levels: list[LevelResult]
-    crossing: PeakCrossing | None
-    frames_path: Path
-    metadata_path: Path
-    metrics_path: Path
-    diversity_figure: Path | None = None
-    penetration_figure: Path | None = None
-    overload_figure: Path | None = None
-    network_levels: list[NetworkLevelResult] = Field(default_factory=list)
-    overload_crossing: OverloadCrossing | None = None
-    market: MarketSweep | None = None
-    market_figures: list[Path] = Field(default_factory=list)
-    diagnostics_path: Path | None = None
-    stubs: list[str] = Field(default_factory=list)
+    levels: list[NetworkLevelResult]
+    crossing: OverloadCrossing | None
+    frames: list[Frame]
+
+
+class MarketExperiment(BaseModel):
+    """A ``[market]`` scenario's sweep, each day's diagnostics, and the frames.
+
+    ``frames`` are replication 0 at the headline point and the largest M,
+    under the joint allocation.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    sweep: MarketSweep
+    records: list[DiagnosticsRecord]
+    frames: list[Frame]

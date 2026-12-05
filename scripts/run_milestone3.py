@@ -17,15 +17,14 @@ from fleet_sim.data import AgilePriceSource
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.experiments import (
     replication_seed,
-    run_experiment,
     run_penetration_sweep,
+    run_plain_experiment,
 )
-from fleet_sim.fleet.network import ROOT_NODE_ID
-from fleet_sim.models.frames import Frame
+from fleet_sim.experiments.scenario import collect_days, load_scenario
+from fleet_sim.fleet.frames import root_import_kw
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import RunProgress
 from fleet_sim.render.progress import ConsoleProgress
-from fleet_sim.scenario import collect_days, load_scenario
 
 _ROOT = Path(__file__).resolve().parents[1]
 _ZIP = _ROOT / ".cache" / "lcl" / "LCL-FullData.zip"
@@ -41,7 +40,7 @@ def main() -> None:
         )
         prices = AgilePriceSource()
         diverse = load_scenario(_ROOT / "scenarios" / "diverse.toml")
-        diversity = run_experiment(
+        diversity = run_plain_experiment(
             diverse, pool=pool, price_source=prices, progress=progress
         )
         sweep = run_penetration_sweep(
@@ -87,7 +86,7 @@ def _representative_day(
         "day": day.isoformat(),
         "replication_index": 0,
         "seed": seed,
-        "diverse_import_kw": _import_kw(
+        "diverse_import_kw": root_import_kw(
             collect_days(
                 one_day,
                 pool=pool,
@@ -97,9 +96,9 @@ def _representative_day(
                 mode="diverse",
                 progress=progress,
                 label="diverse",
-            )[2]
+            )[1]
         ),
-        "identical_import_kw": _import_kw(
+        "identical_import_kw": root_import_kw(
             collect_days(
                 one_day,
                 pool=pool,
@@ -109,20 +108,9 @@ def _representative_day(
                 mode="identical",
                 progress=progress,
                 label="identical",
-            )[2]
+            )[1]
         ),
     }
-
-
-def _import_kw(frames: list[Frame]) -> list[float]:
-    return [_root_flow(frame) for frame in frames]
-
-
-def _root_flow(frame: Frame) -> float:
-    for node in frame.nodes:
-        if node.node_id == ROOT_NODE_ID:
-            return node.flow_kw
-    raise ValueError(f"frame at {frame.slot_start.isoformat()} has no root node")
 
 
 if __name__ == "__main__":

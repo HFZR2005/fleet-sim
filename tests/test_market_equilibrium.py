@@ -6,15 +6,15 @@ from pathlib import Path
 import pytest
 
 from fleet_sim.data.settlement import settlement_periods_utc
-from fleet_sim.fleet.market import market_metrics, solve_market_day
-from fleet_sim.fleet.price_inputs import DayPriceInputs, day_price_inputs
-from fleet_sim.fleet.solve import solve_fleet
 from fleet_sim.models.fleet import Fleet, Home
 from fleet_sim.models.home import BatterySpec
 from fleet_sim.models.market import MarketSettings
 from fleet_sim.models.prices import PriceSeries
 from fleet_sim.prices.config import load_config
 from fleet_sim.prices.parameters import load_price_model
+from fleet_sim.prices.price_inputs import DayPriceInputs, day_price_inputs
+from fleet_sim.scheduling.independent import solve_fleet
+from fleet_sim.scheduling.market import market_metrics, solve_market_day
 
 _ROOT = Path(__file__).parents[1]
 _DAY = date(2024, 6, 15)
@@ -92,16 +92,25 @@ def test_two_homes_share_two_slots_at_equal_prices() -> None:
 
     assert day.added_load_gw == pytest.approx([2.0, -2.0] + [0.0] * 46, abs=1e-6)
     assert day.prices.price_p_per_kwh[:2] == pytest.approx([15.0, 15.0])
-    assert sum(h.schedule.charge_kw[0] for h in day.joint) == pytest.approx(2.0)
-    assert sum(h.schedule.discharge_kw[1] for h in day.joint) == pytest.approx(2.0)
-    assert [h.schedule.cost_pence for h in day.joint] == pytest.approx([15.0, 15.0])
+    assert sum(
+        h.schedule.charge_kw[0] for h in day.allocations["joint"]
+    ) == pytest.approx(2.0)
+    assert sum(
+        h.schedule.discharge_kw[1] for h in day.allocations["joint"]
+    ) == pytest.approx(2.0)
+    assert [h.schedule.cost_pence for h in day.allocations["joint"]] == pytest.approx(
+        [15.0, 15.0]
+    )
     d = day.diagnostics
     assert d.linearisation_error_p_per_kwh == pytest.approx(0.25)
     assert d.max_replan_saving_p == pytest.approx(0.0, abs=1e-6)
     assert d.total_replan_saving_p == pytest.approx(0.0, abs=1e-6)
     assert not d.exceeds_tolerance
     assert d.mode_break_slots == 0
-    assert [h.schedule.charge_kw[0] for h in historical.joint] == [2.0, 2.0]
+    assert [h.schedule.charge_kw[0] for h in historical.allocations["joint"]] == [
+        2.0,
+        2.0,
+    ]
 
 
 def test_market_measures_of_the_two_home_case() -> None:
@@ -204,7 +213,7 @@ def test_a_tiny_fleet_pays_its_historical_bills(
     alone = solve_fleet(fleet, inputs.prices([0.0] * 48), None)
 
     assert max(abs(b) for b in day.added_load_gw) < 1e-6
-    assert [h.schedule.cost_pence for h in day.joint] == pytest.approx(
+    assert [h.schedule.cost_pence for h in day.allocations["joint"]] == pytest.approx(
         [h.schedule.cost_pence for h in alone.homes], abs=1e-6
     )
 

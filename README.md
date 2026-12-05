@@ -119,10 +119,12 @@ Set up and check the code:
 ```bash
 uv sync
 uv run pytest
-uv run mypy --strict src
+uv run mypy
 uv run ruff check
 uv run ruff format
 ```
+
+The steps below follow the story above. `run-home` and `run-fleet` are its first two steps, kept so their figures can be redrawn; every later result comes from `run-scenario` and a file in `scenarios/`. [How it fits together](docs/pipeline.md) explains the pieces and how to extend them.
 
 **One home.** This fetches the day's Agile prices, reads the home from `home.toml`, prints the three bills, and draws the day. The figure above was written with `--output docs/day`.
 

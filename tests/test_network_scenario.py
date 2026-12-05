@@ -1,29 +1,32 @@
 """The network scenario runs with real figures and accepts --release."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from typer.testing import Result
 
-from fleet_sim.cli import main
 from fleet_sim.models.network import NetworkNode, NetworkSpec
 
 _ROOT = Path(__file__).parents[1]
 _PRICES = _ROOT / "tests" / "fixtures" / "agile_import_c_2024-06-15.json"
-_HOUSEHOLDS = _ROOT / "tests" / "fixtures" / "lcl_household_days.csv"
 _SCENARIO = _ROOT / "scenarios" / "smoke-network.toml"
 
 
 def test_the_smoke_scenario_runs_and_produces_figures(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    cli: Callable[..., Result],
+    scenario_args: Callable[[Path, Path, Path], list[str]],
 ) -> None:
     output = tmp_path / "out"
-    code = main(
-        _argv(output, tmp_path / "cache"), opener=lambda _url: _PRICES.read_bytes()
+    result = cli(
+        scenario_args(_SCENARIO, output, tmp_path / "cache"),
+        opener=lambda _url: _PRICES.read_bytes(),
     )
 
-    assert code == 0
-    text = capsys.readouterr().out
+    assert result.exit_code == 0
+    text = result.stdout
     assert "STUB" not in text
     frames = json.loads((output / "frames.json").read_text(encoding="utf-8"))
     nodes = frames["frames"][0]["nodes"]
@@ -52,14 +55,16 @@ def test_the_smoke_scenario_runs_and_produces_figures(
 
 
 def test_release_succeeds_with_no_stubs(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    cli: Callable[..., Result],
+    scenario_args: Callable[[Path, Path, Path], list[str]],
 ) -> None:
-    code = main(
-        [*_argv(tmp_path / "out", tmp_path / "cache"), "--release"],
+    result = cli(
+        [*scenario_args(_SCENARIO, tmp_path / "out", tmp_path / "cache"), "--release"],
         opener=lambda _url: _PRICES.read_bytes(),
     )
 
-    assert code == 0
+    assert result.exit_code == 0
     assert (tmp_path / "out" / "frames.json").exists()
 
 
@@ -89,18 +94,3 @@ def test_two_roots_and_a_home_on_the_root_are_rejected() -> None:
             nodes=[NetworkNode(node_id="root", parent_id=None)],
             home_transformer={"home-1": "root"},
         )
-
-
-def _argv(output: Path, cache: Path) -> list[str]:
-    return [
-        "run-scenario",
-        str(_SCENARIO),
-        "--households",
-        str(_HOUSEHOLDS),
-        "--output",
-        str(output),
-        "--max-households",
-        "2",
-        "--cache-dir",
-        str(cache),
-    ]

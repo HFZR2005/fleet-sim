@@ -3,17 +3,27 @@
 The domains are the parameter table in ``docs/formulation.md``.
 """
 
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     BaseModel,
     ConfigDict,
-    ValidationInfo,
-    field_validator,
+    Field,
+    NonNegativeFloat,
+    PositiveFloat,
     model_validator,
 )
 
-SLOTS_PER_DAY = 48
+from fleet_sim.models.constraints import (
+    DayValues,
+    Efficiency,
+    Fraction,
+    NonEmptyStr,
+    NonNegativeDay,
+)
+
+# A schedule may be shorter than a day (a test horizon), but not empty.
+_AT_LEAST_ONE_SLOT = Field(min_length=1)
 
 
 class BatterySpec(BaseModel):
@@ -25,53 +35,12 @@ class BatterySpec(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    capacity_kwh: float
-    max_charge_kw: float
-    max_discharge_kw: float
-    eta_charge: float
-    eta_discharge: float
-    soc_initial: float
-
-    @field_validator("capacity_kwh")
-    @classmethod
-    def capacity_is_positive(cls, value: float) -> float:
-        if value <= 0:
-            raise ValueError(f"capacity_kwh must be greater than 0 (got {value})")
-        return value
-
-    @field_validator("max_charge_kw", "max_discharge_kw")
-    @classmethod
-    def power_limit_is_non_negative(cls, value: float, info: ValidationInfo) -> float:
-        if value < 0:
-            name = _field_name(info)
-            raise ValueError(f"{name} must be greater than or equal to 0 (got {value})")
-        return value
-
-    @field_validator("eta_charge", "eta_discharge")
-    @classmethod
-    def efficiency_is_open_fraction(cls, value: float, info: ValidationInfo) -> float:
-        name = _field_name(info)
-        if value > 1:
-            raise ValueError(
-                f"{name} must be a fraction in (0, 1]; 90% is written 0.9 (got {value})"
-            )
-        if value <= 0:
-            raise ValueError(
-                f"{name} must be greater than 0 and at most 1 (got {value})"
-            )
-        return value
-
-    @field_validator("soc_initial")
-    @classmethod
-    def soc_is_closed_fraction(cls, value: float) -> float:
-        if value > 1:
-            raise ValueError(
-                "soc_initial must be a fraction in [0, 1]; "
-                f"90% is written 0.9 (got {value})"
-            )
-        if value < 0:
-            raise ValueError(f"soc_initial must be in [0, 1] (got {value})")
-        return value
+    capacity_kwh: PositiveFloat
+    max_charge_kw: NonNegativeFloat
+    max_discharge_kw: NonNegativeFloat
+    eta_charge: Efficiency
+    eta_discharge: Efficiency
+    soc_initial: Fraction
 
 
 class HomeDay(BaseModel):
@@ -84,49 +53,12 @@ class HomeDay(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    home_id: str = "home"
-    region: str = "C"
+    home_id: NonEmptyStr = "home"
+    region: NonEmptyStr = "C"
     transformer_id: str | None = None
     battery: BatterySpec
-    demand_kw: list[float]
-    price_p_per_kwh: list[float]
-
-    @field_validator("home_id", "region")
-    @classmethod
-    def identity_is_present(cls, value: str, info: ValidationInfo) -> str:
-        if value == "":
-            raise ValueError(f"{_field_name(info)} must not be empty")
-        return value
-
-    @field_validator("demand_kw")
-    @classmethod
-    def demand_is_a_day_of_non_negative_power(cls, value: list[float]) -> list[float]:
-        _require_day_length("demand_kw", value)
-        for item in value:
-            if item < 0:
-                raise ValueError(
-                    f"demand_kw must be at least 0 in every slot (got {item})"
-                )
-        return value
-
-    @field_validator("price_p_per_kwh")
-    @classmethod
-    def prices_cover_a_day(cls, value: list[float]) -> list[float]:
-        _require_day_length("price_p_per_kwh", value)
-        return value
-
-
-def _field_name(info: ValidationInfo) -> str:
-    if info.field_name is None:
-        return "value"
-    return info.field_name
-
-
-def _require_day_length(name: str, value: list[float]) -> None:
-    if len(value) != SLOTS_PER_DAY:
-        raise ValueError(
-            f"{name} must contain {SLOTS_PER_DAY} half-hour values (got {len(value)})"
-        )
+    demand_kw: NonNegativeDay
+    price_p_per_kwh: DayValues
 
 
 class Schedule(BaseModel):
@@ -144,47 +76,13 @@ class Schedule(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    charge_kw: list[float]
-    discharge_kw: list[float]
-    grid_import_kw: list[float]
-    soc: list[float]
-    charge_mode: list[int]
+    charge_kw: Annotated[list[NonNegativeFloat], _AT_LEAST_ONE_SLOT]
+    discharge_kw: Annotated[list[NonNegativeFloat], _AT_LEAST_ONE_SLOT]
+    grid_import_kw: Annotated[list[NonNegativeFloat], _AT_LEAST_ONE_SLOT]
+    soc: Annotated[list[Fraction], _AT_LEAST_ONE_SLOT]
+    charge_mode: Annotated[list[Annotated[int, Field(ge=0, le=1)]], _AT_LEAST_ONE_SLOT]
     cost_pence: float
     solver: Literal["lp", "milp"] | None = None
-
-    @field_validator("charge_kw", "discharge_kw", "grid_import_kw")
-    @classmethod
-    def power_is_non_negative(
-        cls, value: list[float], info: ValidationInfo
-    ) -> list[float]:
-        name = _field_name(info)
-        _require_slots(name, len(value))
-        for item in value:
-            if item < 0:
-                raise ValueError(
-                    f"{name} must be at least 0 in every slot (got {item})"
-                )
-        return value
-
-    @field_validator("soc")
-    @classmethod
-    def soc_is_a_fraction(cls, value: list[float]) -> list[float]:
-        _require_slots("soc", len(value))
-        for item in value:
-            if item < 0 or item > 1:
-                raise ValueError(f"soc must be in [0, 1] in every slot (got {item})")
-        return value
-
-    @field_validator("charge_mode")
-    @classmethod
-    def mode_is_binary(cls, value: list[int]) -> list[int]:
-        _require_slots("charge_mode", len(value))
-        for item in value:
-            if item not in (0, 1):
-                raise ValueError(
-                    f"charge_mode must be 0 or 1 in every slot (got {item})"
-                )
-        return value
 
     @model_validator(mode="after")
     def slots_align(self) -> Self:
@@ -201,8 +99,3 @@ class Schedule(BaseModel):
                 f"must have the same length (got {', '.join(str(n) for n in lengths)})"
             )
         return self
-
-
-def _require_slots(name: str, length: int) -> None:
-    if length == 0:
-        raise ValueError(f"{name} must contain at least one slot")

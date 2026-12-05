@@ -1,7 +1,7 @@
 """Fit and compare price-curve models, or finalise the chosen models.
 
 Loads the data and the fleet's charging, then runs ``compare`` or
-``finalise`` from ``fleet_sim.prices.pipeline``.  Invoke with::
+``finalise`` from ``fleet_sim.prices.calibration``.  Invoke with::
 
     uv run python scripts/fit_price_curves.py compare [TARGET/FAMILY ...]
     uv run python scripts/fit_price_curves.py finalise
@@ -20,6 +20,7 @@ from datetime import date
 from pathlib import Path
 
 from fleet_sim.data.agile_history import HistoricalAgileSource
+from fleet_sim.prices.calibration import compare, finalise
 from fleet_sim.prices.config import CalibrationConfig, load_config
 from fleet_sim.prices.dataset import (
     PriceDataset,
@@ -35,7 +36,6 @@ from fleet_sim.prices.fleet_weights import (
     uncoordinated,
 )
 from fleet_sim.prices.parameters import Provenance
-from fleet_sim.prices.pipeline import compare, finalise
 from fleet_sim.stubs import StubActiveError, active_stubs, begin_stub_run
 
 _ROOT = Path(__file__).resolve().parents[1]

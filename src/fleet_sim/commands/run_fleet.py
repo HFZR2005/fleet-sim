@@ -9,13 +9,14 @@ from pathlib import Path
 
 from fleet_sim.commands.run_home import load_run_home_config
 from fleet_sim.data.source import PriceSource
+from fleet_sim.experiments.date_range import run_fleet_days
 from fleet_sim.fleet.frames import frames_for_day, write_frames
 from fleet_sim.fleet.homes import identical_homes
-from fleet_sim.fleet.range import run_fleet_days
 from fleet_sim.models.fleet import Home
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.results import FleetRange
-from fleet_sim.progress import RunProgress
+from fleet_sim.models.runs import FleetRun
+from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.viz.herding import plot_daily_peaks, plot_herding
 from fleet_sim.viz.save import save_figure
 
@@ -31,8 +32,8 @@ def run_fleet(
     herding_output: Path,
     peaks_output: Path,
     price_source: PriceSource,
-    progress: RunProgress | None = None,
-) -> tuple[FleetRange, date]:
+    progress: RunProgress = NO_PROGRESS,
+) -> FleetRun:
     """Solve ``n_homes`` copies of the config from ``start`` through ``end``.
 
     The copies take ``region`` as their tariff region, which is the region
@@ -70,17 +71,22 @@ def run_fleet(
     herding_frames = next(
         day_frames for day, day_frames in by_day if day == herding_day
     )
-    if progress is not None:
-        progress.task("Writing figures", 2)
-        progress.detail("herding figure")
+    progress.task("Writing figures", 2)
+    progress.detail("herding figure")
     save_figure(plot_herding(herding_frames), herding_output)
-    if progress is not None:
-        progress.advance()
-        progress.detail("peaks figure")
+    progress.advance()
+    progress.detail("peaks figure")
     save_figure(plot_daily_peaks(by_day), peaks_output)
-    if progress is not None:
-        progress.advance()
-    return report, herding_day
+    progress.advance()
+    return FleetRun(
+        report=report,
+        n_homes=n_homes,
+        region=region,
+        herding_day=herding_day,
+        frames_path=frames_path,
+        herding_figure=herding_output,
+        peaks_figure=peaks_output,
+    )
 
 
 def _herding_day(report: FleetRange) -> date:

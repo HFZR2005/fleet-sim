@@ -4,7 +4,6 @@ Neither figure solves a schedule or reads a price feed. The readers load
 the JSON written by ``scripts/run_milestone3.py``.
 """
 
-import json
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -12,7 +11,15 @@ from pathlib import Path
 from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
+from pydantic import BaseModel, ConfigDict
 
+from fleet_sim.models.constraints import HOURS_PER_SLOT
+from fleet_sim.models.results import PenetrationSweep
+from fleet_sim.models.statistics import (
+    ConfidenceInterval,
+    PairedDifference,
+    find_metric,
+)
 from fleet_sim.viz.style import (
     BAND_ALPHA,
     DIVERSE,
@@ -28,7 +35,36 @@ from fleet_sim.viz.style import (
     style_axes,
 )
 
-_HOURS_PER_SLOT = 0.5
+
+class _SavedDiversity(BaseModel):
+    """The part of a saved ``PlainExperiment`` the diversity figure reads.
+
+    Only ``diversity`` is read, so a report saved before later fields were
+    added (``docs/results/milestone-3.json`` has no ``without_batteries``)
+    still loads.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    diversity: list[PairedDifference]
+
+
+class _RepresentativeDay(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    day: date
+    diverse_import_kw: list[float]
+    identical_import_kw: list[float]
+
+
+class _Milestone3Results(BaseModel):
+    """``docs/results/milestone-3.json``; its notes on the pool are not read."""
+
+    model_config = ConfigDict(frozen=True)
+
+    diversity: _SavedDiversity
+    sweep: PenetrationSweep
+    representative_day: _RepresentativeDay
 
 
 def read_penetration_curve(
@@ -37,35 +73,29 @@ def read_penetration_curve(
     list[float], list[tuple[float, float, float]], list[tuple[float, float, float]]
 ]:
     """Penetrations, with-battery peaks, and without-battery peaks."""
-    payload = _object(json.loads(path.read_text(encoding="utf-8")), "results")
-    levels = _list(_object(payload.get("sweep"), "sweep").get("levels"), "levels")
-    penetrations: list[float] = []
-    with_battery: list[tuple[float, float, float]] = []
-    without_battery: list[tuple[float, float, float]] = []
-    for index, level in enumerate(levels):
-        row = _object(level, f"levels[{index}]")
-        penetrations.append(
-            _number(row.get("penetration"), f"levels[{index}].penetration")
-        )
-        with_battery.append(_metric_band(row, "peak_demand_kw"))
-        without_battery.append(
-            _band(row.get("peak_without_battery"), "peak_without_battery")
-        )
-    return penetrations, with_battery, without_battery
+    levels = _read(path).sweep.levels
+    return (
+        [level.penetration for level in levels],
+        [
+            _band(find_metric(level.metrics, "peak_demand_kw").interval)
+            for level in levels
+        ],
+        [_band(level.peak_without_battery) for level in levels],
+    )
 
 
 def read_diversity_day(
     path: Path,
 ) -> tuple[list[float], list[float], date, tuple[float, float, float]]:
     """Diverse import, identical import, the day, and the peak-difference interval."""
-    payload = _object(json.loads(path.read_text(encoding="utf-8")), "results")
-    day_row = _object(payload.get("representative_day"), "representative_day")
-    difference = _diversity_peak(payload)
+    results = _read(path)
+    day = results.representative_day
+    difference = find_metric(results.diversity.diversity, "peak_demand_kw")
     return (
-        _numbers(day_row.get("diverse_import_kw"), "diverse_import_kw"),
-        _numbers(day_row.get("identical_import_kw"), "identical_import_kw"),
-        date.fromisoformat(_string(day_row.get("day"), "day")),
-        difference,
+        day.diverse_import_kw,
+        day.identical_import_kw,
+        day.day,
+        _band(difference.interval),
     )
 
 
@@ -122,7 +152,7 @@ def plot_diversity_day(
     figure = Figure(figsize=DIVERSITY_FIGURE_INCHES)
     FigureCanvasAgg(figure)
     ax = figure.subplots()
-    edges = [_HOURS_PER_SLOT * slot for slot in range(len(diverse_kw) + 1)]
+    edges = [HOURS_PER_SLOT * slot for slot in range(len(diverse_kw) + 1)]
     ax.stairs(
         list(identical_kw),
         edges,
@@ -159,66 +189,12 @@ def plot_diversity_day(
     return figure
 
 
-def _metric_band(level: dict[str, object], metric: str) -> tuple[float, float, float]:
-    metrics = _list(level.get("metrics"), "metrics")
-    for index, item in enumerate(metrics):
-        row = _object(item, f"metrics[{index}]")
-        if row.get("metric") == metric:
-            return _band(row.get("interval"), metric)
-    raise ValueError(f"saved results have no {metric}")
+def _read(path: Path) -> _Milestone3Results:
+    return _Milestone3Results.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-def _diversity_peak(payload: dict[str, object]) -> tuple[float, float, float]:
-    rows = _list(
-        _object(payload.get("diversity"), "diversity").get("diversity"), "diversity"
-    )
-    for index, item in enumerate(rows):
-        row = _object(item, f"diversity[{index}]")
-        if row.get("metric") == "peak_demand_kw":
-            return _band(row.get("interval"), "peak_demand_kw")
-    raise ValueError("saved results have no diversity peak")
-
-
-def _band(value: object, name: str) -> tuple[float, float, float]:
-    row = _object(value, name)
-    return (
-        _number(row.get("mean"), f"{name}.mean"),
-        _number(row.get("low"), f"{name}.low"),
-        _number(row.get("high"), f"{name}.high"),
-    )
-
-
-def _numbers(value: object, name: str) -> list[float]:
-    return [_number(item, name) for item in _list(value, name)]
-
-
-def _object(value: object, name: str) -> dict[str, object]:
-    if not isinstance(value, dict):
-        raise TypeError(f"{name} must be an object")
-    out: dict[str, object] = {}
-    for key, item in value.items():
-        if not isinstance(key, str):
-            raise TypeError(f"{name} has a non-string key")
-        out[key] = item
-    return out
-
-
-def _list(value: object, name: str) -> list[object]:
-    if not isinstance(value, list):
-        raise TypeError(f"{name} must be a list")
-    return list(value)
-
-
-def _number(value: object, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        raise TypeError(f"{name} must be a number")
-    return float(value)
-
-
-def _string(value: object, name: str) -> str:
-    if not isinstance(value, str):
-        raise TypeError(f"{name} must be a string")
-    return value
+def _band(interval: ConfidenceInterval) -> tuple[float, float, float]:
+    return (interval.mean, interval.low, interval.high)
 
 
 def _draw_band(

@@ -1,12 +1,23 @@
-def test_packages_import() -> None:
-    import fleet_sim
-    from fleet_sim import coordination, data, experiments, fleet, models, optimise, viz
+import importlib
 
-    assert fleet_sim.__name__ == "fleet_sim"
-    assert data.__name__ == "fleet_sim.data"
-    assert models.__name__ == "fleet_sim.models"
-    assert optimise.__name__ == "fleet_sim.optimise"
-    assert fleet.__name__ == "fleet_sim.fleet"
-    assert coordination.__name__ == "fleet_sim.coordination"
-    assert experiments.__name__ == "fleet_sim.experiments"
-    assert viz.__name__ == "fleet_sim.viz"
+import pytest
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "data",
+        "models",
+        "optimise",
+        "fleet",
+        "network",
+        "prices",
+        "scheduling",
+        "experiments",
+        "viz",
+    ],
+)
+def test_each_package_imports(name: str) -> None:
+    module = importlib.import_module(f"fleet_sim.{name}")
+
+    assert module.__name__ == f"fleet_sim.{name}"

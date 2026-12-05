@@ -16,17 +16,17 @@ from pathlib import Path
 import numpy as np
 
 from fleet_sim.data.demand import elexon_season
+from fleet_sim.data.fetch import LCL_CACHE_DIR
+from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.models.demand import (
     DemandFallback,
     DemandSeries,
     ElexonSeason,
     HouseholdLoad,
 )
-from fleet_sim.models.home import SLOTS_PER_DAY
-from fleet_sim.progress import RunProgress
+from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.random_streams import RandomStreams
 
-_CACHE_DIR = Path(".cache") / "lcl"
 _CACHE_NAME = "household_days.csv"
 _HALF_HOUR = timedelta(minutes=30)
 _COMMON_YEAR = 2001
@@ -55,7 +55,7 @@ class HouseholdDemandPool:
         path: Path,
         *,
         max_households: int | None = None,
-        progress: RunProgress | None = None,
+        progress: RunProgress = NO_PROGRESS,
     ) -> HouseholdDemandPool:
         """Read complete days from an official Low Carbon London CSV or zip.
 
@@ -74,23 +74,19 @@ class HouseholdDemandPool:
                 )
         days: list[_TrialDay] = []
         seen: set[str] = set()
-        if progress is not None:
-            progress.task("Reading households", max_households)
+        progress.task("Reading households", max_households)
         for trial_day in _all_days(path):
             if trial_day.household_id not in seen:
                 if max_households is not None and len(seen) >= max_households:
                     break
-                if seen and progress is not None:
+                if seen:
                     progress.advance()
                 seen.add(trial_day.household_id)
-                if progress is not None:
-                    progress.detail(
-                        _household_detail(
-                            len(seen), max_households, trial_day.household_id
-                        )
-                    )
+                progress.detail(
+                    _household_detail(len(seen), max_households, trial_day.household_id)
+                )
             days.append(trial_day)
-        if progress is not None and seen:
+        if seen:
             progress.advance()
         return cls(days)
 
@@ -181,7 +177,7 @@ def ingest_low_carbon_london(source: Path, *, cache_dir: Path | None = None) -> 
     the partitioned CSVs. The cache is ``.cache/lcl`` unless ``cache_dir`` is
     set. The official download is not written into the repository.
     """
-    directory = _CACHE_DIR if cache_dir is None else cache_dir
+    directory = LCL_CACHE_DIR if cache_dir is None else cache_dir
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / _CACHE_NAME
     with target.open("w", newline="", encoding="utf-8") as handle:

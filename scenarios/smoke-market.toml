@@ -7,6 +7,7 @@
 n_homes = 2
 penetration = 0.5
 mode = "diverse"
+scheduling = "market"
 region = "C"
 start = 2024-06-15
 end = 2024-06-15

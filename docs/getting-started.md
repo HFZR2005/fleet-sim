@@ -19,7 +19,7 @@ This installs the package, the dev tools, and the `fleet-sim` console script.
 
 ```bash
 uv run pytest              # tests (no network access)
-uv run mypy --strict src   # type checking
+uv run mypy                # type checking, src and tests
 uv run ruff check          # lint
 uv run ruff format --check # formatting
 ```

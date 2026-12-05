@@ -10,19 +10,16 @@ Figures 1 and 2 are at the headline point (the first ρ and the highest local
 penetration); figures 1 and 3 use the main price model.
 """
 
-import json
 from pathlib import Path
 
 import matplotlib as mpl
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
-from fleet_sim.models.results import (
-    ConfidenceInterval,
-    MarketLevelResult,
-    MarketSweep,
-    MetricEstimate,
-)
+from fleet_sim.models.constraints import HOURS_PER_SLOT
+from fleet_sim.models.results import MarketLevelResult, MarketSweep
+from fleet_sim.models.runs import MarketMetricsFile
+from fleet_sim.models.statistics import ConfidenceInterval, MetricEstimate
 from fleet_sim.viz.style import (
     BAND_ALPHA,
     FAMILY_COLOURS,
@@ -37,11 +34,10 @@ from fleet_sim.viz.style import (
 
 _SAVING = "saving_per_battery_home_p_per_day"
 _OVERLOADED = "transformers_overloaded_share"
-_HOURS_PER_SLOT = 0.5
-_ALLOCATIONS = (
-    ("joint", "Solver picks who charges"),
-    ("replanned", "Each home plans alone"),
-)
+_ALLOCATION_TITLES = {
+    "joint": "Solver picks who charges",
+    "replanned": "Each home plans alone",
+}
 _MODEL_LABELS = {
     "fuel_adjusted/exponential": "Main price curve",
     "fuel_adjusted/signed_quadratic": "Steeper evening (quadratic)",
@@ -52,10 +48,8 @@ _SPREAD = {0.0: "batteries spread evenly", 0.8: "batteries clustered"}
 
 def read_market_sweep(path: Path) -> MarketSweep:
     """The ``market`` entry of a market run's ``metrics.json``."""
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict) or "market" not in payload:
-        raise ValueError(f"{path} has no market results")
-    return MarketSweep.model_validate(payload["market"])
+    text = path.read_text(encoding="utf-8")
+    return MarketMetricsFile.model_validate_json(text).market
 
 
 def plot_added_load(sweep: MarketSweep) -> Figure:
@@ -74,7 +68,7 @@ def plot_added_load(sweep: MarketSweep) -> Figure:
     colours = _fleet_colours([level.national_batteries for level in levels])
     for level in levels:
         profile = level.net_power_per_battery_home_kw
-        hours = [slot * _HOURS_PER_SLOT for slot in range(len(profile))]
+        hours = [slot * HOURS_PER_SLOT for slot in range(len(profile))]
         if level.national_batteries == 0:
             ax.plot(
                 hours,
@@ -140,18 +134,20 @@ def plot_overload_by_penetration(sweep: MarketSweep) -> Figure:
     """Share of transformers overloaded against local penetration.
 
     One row per ρ and one column per allocation, one line per M, under the
-    main price model.
+    main price model. An allocation with no title here is titled by its name.
     """
     levels = [level for level in sweep.levels if level.price_model == sweep.price_model]
+    allocations = list(levels[0].overload)
     rhos = sorted({level.rho for level in levels})
     fleets = sorted({level.national_batteries for level in levels})
     colours = _fleet_colours(fleets)
     apply_style()
     figure = Figure(figsize=OVERLOAD_GRID_FIGURE_INCHES)
     FigureCanvasAgg(figure)
-    axes = figure.subplots(len(rhos), len(_ALLOCATIONS), sharex=True, sharey=True)
+    axes = figure.subplots(len(rhos), len(allocations), sharex=True, sharey=True)
     for row, rho in enumerate(rhos):
-        for column, (allocation, title) in enumerate(_ALLOCATIONS):
+        for column, allocation in enumerate(allocations):
+            title = _ALLOCATION_TITLES.get(allocation, allocation)
             ax = axes[row][column] if len(rhos) > 1 else axes[column]
             for m in fleets:
                 line = sorted(
@@ -164,8 +160,7 @@ def plot_overload_by_penetration(sweep: MarketSweep) -> Figure:
                 )
                 xs = [100.0 * level.penetration for level in line]
                 bands = [
-                    _interval(_overload(level, allocation), _OVERLOADED)
-                    for level in line
+                    _interval(level.overload[allocation], _OVERLOADED) for level in line
                 ]
                 colour = IMPORT_WITHOUT_BATTERY if m == 0 else colours[m]
                 ax.fill_between(
@@ -210,10 +205,6 @@ def _headline(sweep: MarketSweep, model: str) -> list[MarketLevelResult]:
     if not levels:
         raise ValueError(f"no headline results for {model}")
     return sorted(levels, key=lambda level: level.national_batteries)
-
-
-def _overload(level: MarketLevelResult, allocation: str) -> list[MetricEstimate]:
-    return level.joint_overload if allocation == "joint" else level.replanned_overload
 
 
 def _interval(estimates: list[MetricEstimate], name: str) -> ConfidenceInterval:

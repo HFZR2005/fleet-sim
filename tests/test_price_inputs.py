@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from fleet_sim.data.agile_history import HistoricalAgileSource
-from fleet_sim.fleet.price_inputs import DayPriceInputs, day_price_inputs
 from fleet_sim.prices.config import load_config
 from fleet_sim.prices.parameters import load_price_model
+from fleet_sim.prices.price_inputs import DayPriceInputs, day_price_inputs
 
 _ROOT = Path(__file__).parents[1]
 _DAY = date(2024, 6, 15)

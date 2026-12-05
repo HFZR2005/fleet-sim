@@ -7,33 +7,26 @@ derived seed is used for every condition in that replication. See
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import numpy as np
+from pydantic import BaseModel
 from scipy.stats import t
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
-from fleet_sim.models.results import (
+from fleet_sim.experiments.scenario import collect_days
+from fleet_sim.models.results import FLEET_METRICS, DayMetrics, PlainExperiment
+from fleet_sim.models.scenario import FleetMode, Scenario
+from fleet_sim.models.statistics import (
+    ComparisonName,
     ConfidenceInterval,
-    DayMetrics,
-    ExperimentReport,
     MetricEstimate,
     PairedDifference,
 )
-from fleet_sim.models.scenario import Scenario
-from fleet_sim.progress import NullProgress, RunProgress
-from fleet_sim.scenario import collect_days
+from fleet_sim.progress import NO_PROGRESS, RunProgress
 
 _LEVEL = 0.95
-_METRICS = (
-    "peak_demand_kw",
-    "peak_demand_without_battery_kw",
-    "peak_to_average_ratio",
-    "coincidence_factor",
-    "total_savings_pence",
-    "savings_per_home_pence",
-)
 
 
 def replication_seed(master: int, index: int) -> int:
@@ -52,6 +45,18 @@ def replication_seed(master: int, index: int) -> int:
         raise ValueError(f"index must be at least 0 (got {index})")
     word = np.random.SeedSequence([master, index]).generate_state(1, dtype=np.uint32)
     return int(word[0])
+
+
+def require_replications(replications: int) -> None:
+    """Refuse, before any solve, a run too short for a t-interval.
+
+    ``t_interval`` needs two samples; checking first saves a long run that
+    could only fail at the end.
+    """
+    if replications < 2:
+        raise ValueError(
+            f"a t-interval needs at least 2 replications (got {replications})"
+        )
 
 
 def t_interval(
@@ -80,23 +85,73 @@ def t_interval(
     )
 
 
-def run_experiment(
+type Sample = BaseModel | Mapping[str, float]
+"""One replication's measures: a model with a field per metric, or its means."""
+
+
+def estimates(
+    samples: Sequence[Sample], metrics: Sequence[str]
+) -> list[MetricEstimate]:
+    """A t-interval for each of ``metrics``, over one sample per replication."""
+    return [
+        MetricEstimate(metric=name, interval=t_interval(_column(samples, name)))
+        for name in metrics
+    ]
+
+
+def paired_differences(
+    left: Sequence[Sample],
+    right: Sequence[Sample],
+    metrics: Sequence[str],
+    *,
+    left_label: ComparisonName,
+    right_label: ComparisonName,
+) -> list[PairedDifference]:
+    """A t-interval for left minus right in each metric, replication by replication.
+
+    ``left[i]`` and ``right[i]`` come from the same replication seed, so the
+    difference removes what the two runs share. See ``docs/experiments.md``.
+    """
+    return [
+        PairedDifference(
+            metric=name,
+            left=left_label,
+            right=right_label,
+            interval=t_interval(
+                [
+                    a - b
+                    for a, b in zip(
+                        _column(left, name), _column(right, name), strict=True
+                    )
+                ]
+            ),
+        )
+        for name in metrics
+    ]
+
+
+def _column(samples: Sequence[Sample], metric: str) -> list[float]:
+    return [
+        float(sample[metric])
+        if isinstance(sample, Mapping)
+        else float(getattr(sample, metric))
+        for sample in samples
+    ]
+
+
+def run_plain_experiment(
     scenario: Scenario,
     *,
     pool: HouseholdDemandPool,
     price_source: PriceSource,
-    level: float = _LEVEL,
-    progress: RunProgress | None = None,
-) -> ExperimentReport:
+    progress: RunProgress = NO_PROGRESS,
+) -> PlainExperiment:
     """Run ``scenario.replications`` paired passes and report t-intervals.
 
     Each replication's sample is the mean of that metric over the date
     range. Those means are the independent samples.
     """
-    if scenario.replications < 2:
-        raise ValueError(
-            f"a t-interval needs at least 2 replications (got {scenario.replications})"
-        )
+    require_replications(scenario.replications)
     levels = scenario.penetration_levels()
     if len(levels) != 1:
         raise ValueError(
@@ -104,126 +159,74 @@ def run_experiment(
             f"a sweep over {len(levels)} values is a later step"
         )
     penetration = levels[0]
+    other_mode: FleetMode = "identical" if scenario.mode == "diverse" else "diverse"
+    # Three passes share each replication's seed. The battery comparison
+    # keeps the scenario's mode and changes only penetration. The diversity
+    # comparison keeps the penetration and changes only the mode.
+    passes: list[tuple[str, float, FleetMode]] = [
+        (scenario.mode, penetration, scenario.mode),
+        (other_mode, penetration, other_mode),
+        ("no battery", 0.0, scenario.mode),
+    ]
     seeds = [
         replication_seed(scenario.seed, index) for index in range(scenario.replications)
     ]
-    as_written: dict[str, list[float]] = {name: [] for name in _METRICS}
-    with_battery: dict[str, list[float]] = {name: [] for name in _METRICS}
-    without_battery: dict[str, list[float]] = {name: [] for name in _METRICS}
-    diverse: dict[str, list[float]] = {name: [] for name in _METRICS}
-    identical: dict[str, list[float]] = {name: [] for name in _METRICS}
-    other_mode = "identical" if scenario.mode == "diverse" else "diverse"
-    reporter = progress if progress is not None else NullProgress()
     n_days = (scenario.end - scenario.start).days + 1
-    reporter.task("Solving", scenario.replications * 3 * n_days)
+    progress.task("Solving", scenario.replications * len(passes) * n_days)
+    samples: list[list[dict[str, float]]] = [[] for _ in passes]
     for index, seed in enumerate(seeds, start=1):
-        # Three passes share this seed. The battery comparison keeps the
-        # scenario's mode and changes only penetration. The diversity
-        # comparison keeps the penetration and changes only the mode.
         label = f"replication {index}/{scenario.replications}"
-        written = _means(
-            scenario,
-            pool,
-            price_source,
-            seed,
-            penetration,
-            scenario.mode,
-            reporter,
-            f"{label}, {scenario.mode}",
-        )
-        other = _means(
-            scenario,
-            pool,
-            price_source,
-            seed,
-            penetration,
-            other_mode,
-            reporter,
-            f"{label}, {other_mode}",
-        )
-        no_battery = _means(
-            scenario,
-            pool,
-            price_source,
-            seed,
-            0.0,
-            scenario.mode,
-            reporter,
-            f"{label}, no battery",
-        )
-        for name in _METRICS:
-            as_written[name].append(written[name])
-            with_battery[name].append(written[name])
-            without_battery[name].append(no_battery[name])
-            if scenario.mode == "diverse":
-                diverse[name].append(written[name])
-                identical[name].append(other[name])
-            else:
-                diverse[name].append(other[name])
-                identical[name].append(written[name])
-    return ExperimentReport(
+        for runs, (name, pass_penetration, mode) in zip(samples, passes, strict=True):
+            runs.append(
+                replication_means(
+                    scenario,
+                    pool,
+                    price_source,
+                    seed,
+                    pass_penetration,
+                    mode,
+                    progress,
+                    f"{label}, {name}",
+                )
+            )
+    written, other, no_battery = samples
+    diverse, identical = (
+        (written, other) if scenario.mode == "diverse" else (other, written)
+    )
+    return PlainExperiment(
         master_seed=scenario.seed,
         seeds=seeds,
-        metrics=[
-            MetricEstimate(
-                metric=name, interval=t_interval(as_written[name], level=level)
-            )
-            for name in _METRICS
-        ],
-        without_batteries=[
-            MetricEstimate(
-                metric=name, interval=t_interval(without_battery[name], level=level)
-            )
-            for name in _METRICS
-        ],
-        battery=[
-            PairedDifference(
-                metric=name,
-                left="with_batteries",
-                right="without_batteries",
-                interval=t_interval(
-                    [
-                        left - right
-                        for left, right in zip(
-                            with_battery[name], without_battery[name], strict=True
-                        )
-                    ],
-                    level=level,
-                ),
-            )
-            for name in _METRICS
-        ],
-        diversity=[
-            PairedDifference(
-                metric=name,
-                left="diverse",
-                right="identical",
-                interval=t_interval(
-                    [
-                        left - right
-                        for left, right in zip(
-                            diverse[name], identical[name], strict=True
-                        )
-                    ],
-                    level=level,
-                ),
-            )
-            for name in _METRICS
-        ],
+        metrics=estimates(written, FLEET_METRICS),
+        without_batteries=estimates(no_battery, FLEET_METRICS),
+        battery=paired_differences(
+            written,
+            no_battery,
+            FLEET_METRICS,
+            left_label="with_batteries",
+            right_label="without_batteries",
+        ),
+        diversity=paired_differences(
+            diverse,
+            identical,
+            FLEET_METRICS,
+            left_label="diverse",
+            right_label="identical",
+        ),
     )
 
 
-def _means(
+def replication_means(
     scenario: Scenario,
     pool: HouseholdDemandPool,
     price_source: PriceSource,
     seed: int,
     penetration: float,
-    mode: str,
+    mode: FleetMode,
     progress: RunProgress,
     label: str,
 ) -> dict[str, float]:
-    days, _fallbacks, _frames = collect_days(
+    """One replication's sample: each metric's mean over the date range."""
+    days, _frames = collect_days(
         scenario,
         pool=pool,
         price_source=price_source,
@@ -233,7 +236,7 @@ def _means(
         progress=progress,
         label=label,
     )
-    return {name: _mean_over_days(days, name) for name in _METRICS}
+    return {name: _mean_over_days(days, name) for name in FLEET_METRICS}
 
 
 def _mean_over_days(days: list[DayMetrics], metric: str) -> float:

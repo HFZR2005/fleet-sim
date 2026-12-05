@@ -5,13 +5,42 @@ solver. The loop solves every home on its own, including identical ones.
 """
 
 from collections.abc import Sequence
+from datetime import date
 
-from fleet_sim.fleet.network import Network
+from fleet_sim.data.source import PriceSource
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.fleet import Fleet, FleetDay, SolvedHome
 from fleet_sim.models.home import HomeDay, Schedule
 from fleet_sim.models.network import HomeProfile
 from fleet_sim.models.prices import PriceSeries, require_gsp_region
+from fleet_sim.models.scheduling import ScheduledDay
+from fleet_sim.network.flow import Network
 from fleet_sim.optimise.home import optimise_home
+
+INDEPENDENT = "independent"
+"""The one allocation ``IndependentScheduler`` returns."""
+
+
+class IndependentScheduler:
+    """Each home alone, at fixed prices from ``price_source``.
+
+    Implements ``Scheduler``. Every home is a price-taker: its own charging
+    does not move the price it sees.
+    """
+
+    def __init__(self, price_source: PriceSource, region: str) -> None:
+        self._price_source = price_source
+        self._region = region
+
+    def schedule(self, fleet: Fleet, day: date) -> ScheduledDay:
+        """Load the day's prices and solve every home against them."""
+        prices = self._price_source.load(day, self._region)
+        return ScheduledDay(
+            day=day,
+            prices=prices,
+            allocations={INDEPENDENT: solve_fleet(fleet, prices, None).homes},
+            market=None,
+        )
 
 
 def solve_fleet(
@@ -80,7 +109,7 @@ def _demand_only_schedule(
     """
     slots = len(demand_kw)
     cost_pence = sum(
-        price * demand * 0.5
+        price * demand * HOURS_PER_SLOT
         for price, demand in zip(price_p_per_kwh, demand_kw, strict=True)
     )
     return Schedule(

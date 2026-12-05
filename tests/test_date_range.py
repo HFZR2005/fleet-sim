@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from fleet_sim.fleet import Fleet, Home, identical_homes, run_fleet_days
+from fleet_sim.experiments.date_range import run_fleet_days
+from fleet_sim.fleet import Fleet, Home, identical_homes
 from fleet_sim.models import BatterySpec, ClockChangeDayError, PriceSeries
 from fleet_sim.models.prices import london_day_bounds_utc
 

@@ -1,6 +1,6 @@
 ---
 covers:
-  - commands/scenario.py
+  - commands/run_scenario.py
   - fleet/generate.py
   - experiments/report.py
   - viz/results.py

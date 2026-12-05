@@ -1,3 +1,13 @@
+"""Price curves: how the wholesale price moves when a fleet adds load.
+
+Two halves. The calibration (``dataset.py`` to ``calibration.py``, run by
+``scripts/fit_price_curves.py``) fits and chooses the curves and writes
+``calibration/price_curves.json``. The price response (``price_inputs.py``,
+``response.py``) reads a chosen curve back and gives the market scheduler a
+day's prices for any added load. The calibration weights its errors by a
+fleet run, so it calls ``experiments``; the price response does not.
+"""
+
 from fleet_sim.prices.config import CalibrationConfig, SplitSpec, load_config
 from fleet_sim.prices.curves import (
     FAMILIES,

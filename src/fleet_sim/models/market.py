@@ -7,10 +7,18 @@ from datetime import date
 from pathlib import Path
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeFloat,
+    PositiveInt,
+    field_validator,
+    model_validator,
+)
 
+from fleet_sim.models.constraints import DayValues
 from fleet_sim.models.fleet import SolvedHome
-from fleet_sim.models.home import SLOTS_PER_DAY
 from fleet_sim.models.prices import PriceSeries
 
 
@@ -34,26 +42,22 @@ class MarketSettings(BaseModel):
     price_model: str = "fuel_adjusted/exponential"
     robustness_models: list[str] = Field(default_factory=list)
     price_parameters_file: Path = Path("calibration/price_curves.json")
-    segments: int = 40
-    equilibrium_tolerance_p: float = 1.0
+    segments: PositiveInt = 40
+    equilibrium_tolerance_p: NonNegativeFloat = 1.0
     curve_range_gw: tuple[float, float] = (-0.5, 42.0)
 
-    @field_validator("national_batteries", mode="before")
+    @field_validator("national_batteries")
     @classmethod
-    def batteries_are_non_negative(cls, value: object) -> float | list[float]:
+    def batteries_are_non_negative(
+        cls, value: float | list[float]
+    ) -> float | list[float]:
         levels = value if isinstance(value, list) else [value]
         if len(levels) == 0:
             raise ValueError("national_batteries must contain at least one value")
-        checked: list[float] = []
         for level in levels:
-            if isinstance(level, bool) or not isinstance(level, int | float):
-                raise TypeError(f"national_batteries must be a number (got {level!r})")
-            if level < 0:
+            if not level >= 0:
                 raise ValueError(f"national_batteries must be at least 0 (got {level})")
-            checked.append(float(level))
-        if isinstance(value, list):
-            return checked
-        return checked[0]
+        return value
 
     @field_validator("price_model")
     @classmethod
@@ -76,22 +80,6 @@ class MarketSettings(BaseModel):
                 f"robustness_models must not include price_model {self.price_model!r}"
             )
         return self
-
-    @field_validator("segments")
-    @classmethod
-    def segments_are_positive(cls, value: int) -> int:
-        if value < 1:
-            raise ValueError(f"segments must be at least 1 (got {value})")
-        return value
-
-    @field_validator("equilibrium_tolerance_p")
-    @classmethod
-    def tolerance_is_non_negative(cls, value: float) -> float:
-        if value < 0:
-            raise ValueError(
-                f"equilibrium_tolerance_p must be at least 0 (got {value})"
-            )
-        return value
 
     @field_validator("curve_range_gw")
     @classmethod
@@ -134,45 +122,35 @@ class EquilibriumDiagnostics(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    linearisation_error_p_per_kwh: float
-    mode_break_slots: int
-    max_replan_saving_p: float
-    total_replan_saving_p: float
-    exceeds_tolerance: bool
-    replanned_load_difference_gw: float
-    out_of_range_slots: int
+    linearisation_error_p_per_kwh: float = Field(title="Linearisation error (p/kWh)")
+    mode_break_slots: int = Field(title="(MODE) breaks")
+    max_replan_saving_p: float = Field(title="Largest re-plan saving (p)")
+    total_replan_saving_p: float = Field(title="Total re-plan saving (p)")
+    exceeds_tolerance: bool = Field(title="Tolerance")
+    replanned_load_difference_gw: float = Field(title="Re-planned load difference (GW)")
+    out_of_range_slots: int = Field(title="Out-of-range slots")
 
 
 class MarketDay(BaseModel):
     """One fleet-day solved in the loop.
 
     ``added_load_gw`` is b* per slot, ``prices`` is P(b*) and
-    ``historical_prices`` is P(0). ``joint`` and ``replanned`` are the two
-    allocations of b* across homes (Open choices). Both list every home, so
-    the network can evaluate either; a home without a battery is the same in
-    both. ``battery_home_ids`` names the homes with a battery.
+    ``historical_prices`` is P(0). ``allocations`` holds the two ways of
+    sharing b* across homes (Open choices): ``joint``, the program's own
+    schedules, and ``replanned``, each home solved alone at P(b*). Both list
+    every home, so the network can evaluate either; a home without a battery
+    is the same in both. ``battery_home_ids`` names the homes with a battery.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     day: date
-    added_load_gw: list[float]
+    added_load_gw: DayValues
     prices: PriceSeries
     historical_prices: PriceSeries
     battery_home_ids: list[str]
-    joint: list[SolvedHome]
-    replanned: list[SolvedHome]
+    allocations: dict[str, list[SolvedHome]]
     diagnostics: EquilibriumDiagnostics
-
-    @field_validator("added_load_gw")
-    @classmethod
-    def load_covers_a_day(cls, value: list[float]) -> list[float]:
-        if len(value) != SLOTS_PER_DAY:
-            raise ValueError(
-                f"added_load_gw must contain {SLOTS_PER_DAY} half-hour values "
-                f"(got {len(value)})"
-            )
-        return value
 
 
 class MarketMetrics(BaseModel):
@@ -186,13 +164,28 @@ class MarketMetrics(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    peak_added_load_gw: float
-    peak_added_load_hour: int
-    saving_per_battery_home_p_per_day: float
-    non_battery_price_change_p_per_day: float
-    mean_charge_price_p_per_kwh: float
-    mean_discharge_price_p_per_kwh: float
+    peak_added_load_gw: float = Field(title="Peak added load (GW)")
+    peak_added_load_hour: int = Field(title="Peak hour")
+    saving_per_battery_home_p_per_day: float = Field(
+        title="Saving per battery home (p/day)"
+    )
+    non_battery_price_change_p_per_day: float = Field(
+        title="Price change, no battery (p/day)"
+    )
+    mean_charge_price_p_per_kwh: float = Field(title="Charging price (p/kWh)")
+    mean_discharge_price_p_per_kwh: float = Field(title="Discharging price (p/kWh)")
     net_power_per_battery_home_kw: list[float]
+
+
+MARKET_METRICS = (
+    "peak_added_load_gw",
+    "peak_added_load_hour",
+    "saving_per_battery_home_p_per_day",
+    "non_battery_price_change_p_per_day",
+    "mean_charge_price_p_per_kwh",
+    "mean_discharge_price_p_per_kwh",
+)
+"""The fields of ``MarketMetrics`` reported as intervals; the profile is not."""
 
 
 class DiagnosticsRecord(BaseModel):

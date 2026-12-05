@@ -11,8 +11,9 @@ from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
-from fleet_sim.fleet.network import ROOT_NODE_ID
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.frames import Frame
+from fleet_sim.network.flow import ROOT_NODE_ID
 from fleet_sim.viz.style import (
     FONT_SIZE,
     HERDING_FIGURE_INCHES,
@@ -26,8 +27,6 @@ from fleet_sim.viz.style import (
     style_axes,
 )
 
-_HOURS_PER_SLOT = 0.5
-
 
 def plot_herding(frames: Sequence[Frame]) -> Figure:
     """One day's fleet import, with and without batteries, and the price."""
@@ -37,12 +36,12 @@ def plot_herding(frames: Sequence[Frame]) -> Figure:
     figure = Figure(figsize=HERDING_FIGURE_INCHES)
     FigureCanvasAgg(figure)
     import_ax, price_ax = figure.subplots(2, 1, sharex=True, height_ratios=(2, 1))
-    hours = [index * _HOURS_PER_SLOT for index in range(len(frames))]
+    hours = [index * HOURS_PER_SLOT for index in range(len(frames))]
     with_battery = [_root_flow(frame) for frame in frames]
     without_battery = [_demand(frame) for frame in frames]
     import_ax.stairs(
         with_battery,
-        [*hours, hours[-1] + _HOURS_PER_SLOT],
+        [*hours, hours[-1] + HOURS_PER_SLOT],
         baseline=None,
         color=IMPORT_WITH_BATTERY,
         linewidth=LINE_WIDTH,
@@ -50,7 +49,7 @@ def plot_herding(frames: Sequence[Frame]) -> Figure:
     )
     import_ax.stairs(
         without_battery,
-        [*hours, hours[-1] + _HOURS_PER_SLOT],
+        [*hours, hours[-1] + HOURS_PER_SLOT],
         baseline=None,
         color=IMPORT_WITHOUT_BATTERY,
         linewidth=LINE_WIDTH,
@@ -60,7 +59,7 @@ def plot_herding(frames: Sequence[Frame]) -> Figure:
     peak_kw = with_battery[peak_slot]
     import_ax.annotate(
         f"{peak_kw:.1f} kW",
-        xy=(peak_slot * _HOURS_PER_SLOT + _HOURS_PER_SLOT / 2, peak_kw),
+        xy=(peak_slot * HOURS_PER_SLOT + HOURS_PER_SLOT / 2, peak_kw),
         xytext=(6, 6),
         textcoords="offset points",
         color=INK,
@@ -72,7 +71,7 @@ def plot_herding(frames: Sequence[Frame]) -> Figure:
 
     price_ax.stairs(
         [frame.price_p_per_kwh for frame in frames],
-        [*hours, hours[-1] + _HOURS_PER_SLOT],
+        [*hours, hours[-1] + HOURS_PER_SLOT],
         baseline=None,
         color=PRICE,
         linewidth=LINE_WIDTH,

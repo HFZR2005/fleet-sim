@@ -2,7 +2,7 @@
 covers:
   - data/agile_formula.py
   - data/agile_history.py
-  - data/wholesale.py
+  - prices/wholesale.py
 ---
 
 # Agile tariff inversion
@@ -226,5 +226,5 @@ by no more than a few £/MWh on average.*
   `apply_agile()`, version and region parameter tables
 - `fleet_sim.data.agile_history` — bulk historical rate fetcher with
   per-month caching
-- `fleet_sim.data.wholesale` — `load_wholesale_prices()` entry point
+- `fleet_sim.prices.wholesale` — `load_wholesale_prices()` entry point
   that fetches, inverts, and drops capped slots

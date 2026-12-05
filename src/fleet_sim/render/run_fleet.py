@@ -1,6 +1,5 @@
 """Rich view of a ``run-fleet`` result."""
 
-from datetime import date
 from pathlib import Path
 
 from rich.console import Console, Group
@@ -8,67 +7,38 @@ from rich.table import Table
 from rich.text import Text
 
 from fleet_sim.models.results import FleetRange, Spread
+from fleet_sim.models.runs import FleetRun
 
 # The new peak is the one the fleet creates, so it is the bold row.
 _WITH_BATTERY = "bold blue"
 _WITHOUT_BATTERY = "dim"
 
 
-def run_fleet_view(
-    report: FleetRange,
-    *,
-    n_homes: int,
-    region: str,
-    frames_path: Path,
-    herding_path: Path,
-    peaks_path: Path,
-    herding_day: date,
-) -> Group:
+def run_fleet_view(run: FleetRun) -> Group:
     """The spread of each fleet measure, then the files the run wrote.
 
     Savings are green when the median is above zero, dim when it is zero,
     and red when the fleet paid more than it would have without batteries.
     """
-    start = report.days[0].day
-    end = report.days[-1].day
-    heading = Text(f"{n_homes} homes, region {region}, {start} to {end}")
+    start = run.report.days[0].day
+    end = run.report.days[-1].day
+    heading = Text(f"{run.n_homes} homes, region {run.region}, {start} to {end}")
     return Group(
         heading,
-        _spread_table(report),
-        _labelled("Herding day", herding_day.isoformat()),
-        _path_line("Frames", frames_path),
-        _path_line("Herding figure", herding_path),
-        _path_line("Peaks figure", peaks_path),
+        _spread_table(run.report),
+        _labelled("Herding day", run.herding_day.isoformat()),
+        _path_line("Frames", run.frames_path),
+        _path_line("Herding figure", run.herding_figure),
+        _path_line("Peaks figure", run.peaks_figure),
     )
 
 
-def show_run_fleet(
-    report: FleetRange,
-    *,
-    n_homes: int,
-    region: str,
-    frames_path: Path,
-    herding_path: Path,
-    peaks_path: Path,
-    herding_day: date,
-) -> None:
+def show_run_fleet(run: FleetRun) -> None:
     """Print ``run_fleet_view`` to the terminal.
 
     ``crop`` is off so a figure path longer than the terminal stays intact.
     """
-    Console().print(
-        run_fleet_view(
-            report,
-            n_homes=n_homes,
-            region=region,
-            frames_path=frames_path,
-            herding_path=herding_path,
-            peaks_path=peaks_path,
-            herding_day=herding_day,
-        ),
-        crop=False,
-        overflow="ignore",
-    )
+    Console().print(run_fleet_view(run), crop=False, overflow="ignore")
 
 
 def _spread_table(report: FleetRange) -> Table:

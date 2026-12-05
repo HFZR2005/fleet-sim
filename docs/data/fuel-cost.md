@@ -2,7 +2,7 @@
 covers:
   - data/gas_price.py
   - data/carbon_price.py
-  - data/fuel_cost.py
+  - prices/fuel_cost.py
 ---
 
 # Fuel cost

@@ -1,26 +1,29 @@
 """Peak, shape, and coincidence across a grid of battery penetrations.
 
-One penetration is ``run_experiment``. This walks the list in a scenario
+One penetration is ``run_plain_experiment``. This walks the list in a scenario
 such as ``scenarios/penetration-sweep.toml``.
 """
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
-from fleet_sim.experiments.report import _means as _replication_means
-from fleet_sim.experiments.report import replication_seed, t_interval
+from fleet_sim.experiments.report import (
+    replication_means,
+    replication_seed,
+    require_replications,
+    t_interval,
+)
 from fleet_sim.models.results import (
-    LevelResult,
-    MetricEstimate,
     PeakCrossing,
+    PenetrationLevelResult,
     PenetrationSweep,
 )
 from fleet_sim.models.scenario import Scenario
-from fleet_sim.progress import NullProgress, RunProgress
+from fleet_sim.models.statistics import MetricEstimate
+from fleet_sim.progress import NO_PROGRESS, RunProgress
 
 # A watt. Solver dust below this does not count as the battery peak exceeding
 # the no-battery peak.
 _EXCEED_KW = 1e-3
-_LEVEL = 0.95
 _METRICS = (
     "peak_demand_kw",
     "peak_to_average_ratio",
@@ -48,8 +51,7 @@ def run_penetration_sweep(
     *,
     pool: HouseholdDemandPool,
     price_source: PriceSource,
-    level: float = _LEVEL,
-    progress: RunProgress | None = None,
+    progress: RunProgress = NO_PROGRESS,
 ) -> PenetrationSweep:
     """Run every penetration in ``scenario`` for ``scenario.replications`` seeds.
 
@@ -57,10 +59,7 @@ def run_penetration_sweep(
     mode is the scenario's. The no-battery peak is the peak of summed demand
     on that same run.
     """
-    if scenario.replications < 2:
-        raise ValueError(
-            f"a t-interval needs at least 2 replications (got {scenario.replications})"
-        )
+    require_replications(scenario.replications)
     penetrations = scenario.penetration_levels()
     seeds = [
         replication_seed(scenario.seed, index) for index in range(scenario.replications)
@@ -70,19 +69,18 @@ def run_penetration_sweep(
         penetration: {name: [] for name in (*_METRICS, _NO_BATTERY_PEAK)}
         for penetration in penetrations
     }
-    reporter = progress if progress is not None else NullProgress()
     n_days = (scenario.end - scenario.start).days + 1
-    reporter.task("Penetration", len(seeds) * len(penetrations) * n_days)
+    progress.task("Penetration", len(seeds) * len(penetrations) * n_days)
     for index, seed in enumerate(seeds, start=1):
         for penetration in penetrations:
-            means = _replication_means(
+            means = replication_means(
                 scenario,
                 pool,
                 price_source,
                 seed,
                 penetration,
                 scenario.mode,
-                reporter,
+                progress,
                 (
                     f"replication {index}/{scenario.replications}, "
                     f"penetration {penetration:.0%}"
@@ -91,8 +89,7 @@ def run_penetration_sweep(
             for name in samples[penetration]:
                 samples[penetration][name].append(means[name])
     levels = [
-        _level_result(penetration, samples[penetration], level)
-        for penetration in penetrations
+        _level_result(penetration, samples[penetration]) for penetration in penetrations
     ]
     crossing = _crossing(penetrations, samples, levels)
     return PenetrationSweep(
@@ -104,29 +101,29 @@ def run_penetration_sweep(
 
 
 def _level_result(
-    penetration: float, samples: dict[str, list[float]], level: float
-) -> LevelResult:
+    penetration: float, samples: dict[str, list[float]]
+) -> PenetrationLevelResult:
     difference = [
         with_battery - without
         for with_battery, without in zip(
             samples["peak_demand_kw"], samples[_NO_BATTERY_PEAK], strict=True
         )
     ]
-    return LevelResult(
+    return PenetrationLevelResult(
         penetration=penetration,
         metrics=[
-            MetricEstimate(metric=name, interval=t_interval(samples[name], level=level))
+            MetricEstimate(metric=name, interval=t_interval(samples[name]))
             for name in _METRICS
         ],
-        peak_without_battery=t_interval(samples[_NO_BATTERY_PEAK], level=level),
-        peak_minus_no_battery=t_interval(difference, level=level),
+        peak_without_battery=t_interval(samples[_NO_BATTERY_PEAK]),
+        peak_minus_no_battery=t_interval(difference),
     )
 
 
 def _crossing(
     penetrations: list[float],
     samples: dict[float, dict[str, list[float]]],
-    levels: list[LevelResult],
+    levels: list[PenetrationLevelResult],
 ) -> PeakCrossing:
     count = len(samples[penetrations[0]]["peak_demand_kw"])
     per_replication: list[float | None] = []

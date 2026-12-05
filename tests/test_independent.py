@@ -4,16 +4,12 @@ from datetime import date, timedelta
 
 import pytest
 
-from fleet_sim.fleet import (
-    Fleet,
-    Home,
-    HomeProfile,
-    Network,
-    identical_homes,
-    solve_fleet,
-)
+from fleet_sim.fleet import Fleet, Home, identical_homes
 from fleet_sim.models import BatterySpec, PriceSeries
+from fleet_sim.models.network import HomeProfile
 from fleet_sim.models.prices import london_day_bounds_utc
+from fleet_sim.network.flow import Network
+from fleet_sim.scheduling.independent import solve_fleet
 
 DAY = date(2024, 6, 15)
 

@@ -1,7 +1,6 @@
 """Clustered battery ownership: ρ blends individual and transformer draws."""
 
 from datetime import date
-from pathlib import Path
 
 import pytest
 
@@ -12,16 +11,11 @@ from fleet_sim.fleet.generate import (
     battery_owner_count,
     generate_fleet,
 )
-from fleet_sim.fleet.topology import build_topology
 from fleet_sim.models.network import NetworkSettings
+from fleet_sim.network.topology import build_topology
 from fleet_sim.random_streams import RandomStreams
 
-_FIXTURE = Path(__file__).parents[1] / "tests" / "fixtures" / "lcl_household_days.csv"
 _DAY = date(2026, 1, 1)
-
-
-def _pool() -> HouseholdDemandPool:
-    return HouseholdDemandPool.read(_FIXTURE)
 
 
 def _network_settings(**overrides: object) -> NetworkSettings:
@@ -43,8 +37,9 @@ def _network_settings(**overrides: object) -> NetworkSettings:
 class TestRhoZeroRegression:
     """With ρ = 0, ownership is identical to milestone 3's for the same seed."""
 
-    def test_same_owners_as_without_transformer_map(self) -> None:
-        pool = _pool()
+    def test_same_owners_as_without_transformer_map(
+        self, pool: HouseholdDemandPool
+    ) -> None:
         seed = 11
         penetration = 0.5
 
@@ -70,8 +65,9 @@ class TestRhoZeroRegression:
 
         assert owners_without == owners_with
 
-    def test_same_batteries_as_without_transformer_map(self) -> None:
-        pool = _pool()
+    def test_same_batteries_as_without_transformer_map(
+        self, pool: HouseholdDemandPool
+    ) -> None:
         seed = 11
 
         without = generate_fleet(pool, _DAY, 2, seed, 1.0)
@@ -88,8 +84,7 @@ class TestRhoZeroRegression:
 
 
 class TestExactCounts:
-    def test_count_at_various_penetrations(self) -> None:
-        pool = _pool()
+    def test_count_at_various_penetrations(self, pool: HouseholdDemandPool) -> None:
         seed = 42
         settings = _network_settings()
         home_ids = [f"home-{i + 1}" for i in range(2)]
@@ -110,8 +105,7 @@ class TestExactCounts:
 
 
 class TestNesting:
-    def test_lower_penetration_is_a_subset(self) -> None:
-        pool = _pool()
+    def test_lower_penetration_is_a_subset(self, pool: HouseholdDemandPool) -> None:
         seed = 7
         settings = _network_settings()
         home_ids = [f"home-{i + 1}" for i in range(2)]

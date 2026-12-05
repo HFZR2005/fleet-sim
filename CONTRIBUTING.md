@@ -14,7 +14,7 @@ That installs the package and the checks. The console script is `fleet-sim`.
 
 ```bash
 uv run pytest
-uv run mypy --strict src
+uv run mypy
 uv run ruff check
 uv run ruff format --check
 ```

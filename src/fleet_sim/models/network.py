@@ -7,16 +7,19 @@ overload types reduce that flow to how far a transformer sat over its limit.
 """
 
 from datetime import date
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    ValidationInfo,
+    NonNegativeFloat,
+    PositiveFloat,
     field_validator,
     model_validator,
 )
+
+from fleet_sim.models.constraints import Count, Efficiency, NonEmptyStr
 
 
 class Location(BaseModel):
@@ -24,22 +27,8 @@ class Location(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    latitude: float
-    longitude: float
-
-    @field_validator("latitude")
-    @classmethod
-    def latitude_is_in_range(cls, value: float) -> float:
-        if value < -90 or value > 90:
-            raise ValueError(f"latitude must be in [-90, 90] (got {value})")
-        return float(value)
-
-    @field_validator("longitude")
-    @classmethod
-    def longitude_is_in_range(cls, value: float) -> float:
-        if value < -180 or value > 180:
-            raise ValueError(f"longitude must be in [-180, 180] (got {value})")
-        return float(value)
+    latitude: Annotated[float, Field(ge=-90, le=90)]
+    longitude: Annotated[float, Field(ge=-180, le=180)]
 
 
 class NetworkNode(BaseModel):
@@ -52,28 +41,10 @@ class NetworkNode(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    node_id: str
+    node_id: NonEmptyStr
     parent_id: str | None = None
-    limit_kw: float | None = None
+    limit_kw: PositiveFloat | None = None
     location: Location | None = None
-
-    @field_validator("node_id")
-    @classmethod
-    def node_id_is_present(cls, value: str) -> str:
-        if value == "":
-            raise ValueError("node_id must not be empty")
-        return value
-
-    @field_validator("limit_kw")
-    @classmethod
-    def limit_is_positive(cls, value: float | None) -> float | None:
-        if value is None:
-            return None
-        if isinstance(value, bool) or not isinstance(value, int | float):
-            raise TypeError(f"limit_kw must be a number (got {value!r})")
-        if value <= 0:
-            raise ValueError(f"limit_kw must be greater than 0 (got {value})")
-        return float(value)
 
 
 class NetworkSpec(BaseModel):
@@ -131,92 +102,30 @@ class NetworkSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    n_transformers: int
-    limit_kw: float | None = None
+    n_transformers: Count
+    limit_kw: PositiveFloat | None = None
     rho: float | list[float] = 0.0
-    admd_kw: float = 1.0
-    headroom: float = 1.0
-    power_factor: float = 1.0
-    ratings_kva: list[float] = Field(default_factory=lambda: [25.0, 50.0, 100.0])
+    admd_kw: PositiveFloat = 1.0
+    headroom: PositiveFloat = 1.0
+    power_factor: Efficiency = 1.0
+    ratings_kva: Annotated[list[PositiveFloat], Field(min_length=1)] = Field(
+        default_factory=lambda: [25.0, 50.0, 100.0]
+    )
     lat_min: float = 51.3
     lat_max: float = 51.7
     lon_min: float = -0.3
     lon_max: float = 0.1
 
-    @field_validator("n_transformers", mode="before")
+    @field_validator("rho")
     @classmethod
-    def transformer_count_is_an_int(cls, value: object) -> object:
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise TypeError(f"n_transformers must be an int (got {value!r})")
-        return value
-
-    @field_validator("n_transformers")
-    @classmethod
-    def transformer_count_is_positive(cls, value: int) -> int:
-        if value < 1:
-            raise ValueError(f"n_transformers must be at least 1 (got {value})")
-        return value
-
-    @field_validator("limit_kw")
-    @classmethod
-    def limit_is_positive_or_none(cls, value: float | None) -> float | None:
-        if value is None:
-            return None
-        if isinstance(value, bool) or not isinstance(value, int | float):
-            raise TypeError(f"limit_kw must be a number (got {value!r})")
-        if value <= 0:
-            raise ValueError(f"limit_kw must be greater than 0 (got {value})")
-        return float(value)
-
-    @field_validator("admd_kw", "headroom")
-    @classmethod
-    def positive_quantities(cls, value: float, info: ValidationInfo) -> float:
-        name = "value" if info.field_name is None else info.field_name
-        if isinstance(value, bool) or not isinstance(value, int | float):
-            raise TypeError(f"{name} must be a number (got {value!r})")
-        if value <= 0:
-            raise ValueError(f"{name} must be greater than 0 (got {value})")
-        return float(value)
-
-    @field_validator("rho", mode="before")
-    @classmethod
-    def rho_is_a_fraction(cls, value: object) -> float | list[float]:
+    def rho_is_a_fraction(cls, value: float | list[float]) -> float | list[float]:
         levels = value if isinstance(value, list) else [value]
         if len(levels) == 0:
             raise ValueError("rho must contain at least one value")
-        checked: list[float] = []
         for level in levels:
-            if isinstance(level, bool) or not isinstance(level, int | float):
-                raise TypeError(f"rho must be a number (got {level!r})")
-            if not 0 <= float(level) <= 1:
+            if not 0 <= level <= 1:
                 raise ValueError(f"rho must be in [0, 1] (got {level})")
-            checked.append(float(level))
-        if isinstance(value, list):
-            return checked
-        return checked[0]
-
-    @field_validator("power_factor")
-    @classmethod
-    def power_factor_is_a_fraction(cls, value: float) -> float:
-        if isinstance(value, bool) or not isinstance(value, int | float):
-            raise TypeError(f"power_factor must be a number (got {value!r})")
-        if not 0 < float(value) <= 1:
-            raise ValueError(f"power_factor must be in (0, 1] (got {value})")
-        return float(value)
-
-    @field_validator("ratings_kva")
-    @classmethod
-    def ratings_are_positive(cls, value: list[float]) -> list[float]:
-        if len(value) == 0:
-            raise ValueError("ratings_kva must contain at least one rating")
-        checked: list[float] = []
-        for rating in value:
-            if isinstance(rating, bool) or not isinstance(rating, int | float):
-                raise TypeError(f"ratings_kva must be numbers (got {rating!r})")
-            if rating <= 0:
-                raise ValueError(f"ratings_kva must be greater than 0 (got {rating})")
-            checked.append(float(rating))
-        return checked
+        return value
 
     @model_validator(mode="after")
     def the_box_is_ordered(self) -> Self:
@@ -243,19 +152,7 @@ class HomeProfile(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     home_id: str
-    grid_import_kw: list[float]
-
-    @field_validator("grid_import_kw")
-    @classmethod
-    def import_is_non_negative(cls, value: list[float]) -> list[float]:
-        if len(value) == 0:
-            raise ValueError("grid_import_kw must contain at least one slot")
-        for item in value:
-            if item < 0:
-                raise ValueError(
-                    f"grid_import_kw must be at least 0 in every slot (got {item})"
-                )
-        return value
+    grid_import_kw: Annotated[list[NonNegativeFloat], Field(min_length=1)]
 
 
 class NodeFeedback(BaseModel):
@@ -312,9 +209,19 @@ class ReplicationOverload(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    transformers_overloaded_share: float
-    mean_peak_utilisation: float
-    worst_peak_utilisation: float
-    total_overload_energy_kwh: float
+    transformers_overloaded_share: float = Field(title="Transformers overloaded")
+    mean_peak_utilisation: float = Field(title="Mean peak utilisation")
+    worst_peak_utilisation: float = Field(title="Worst peak utilisation")
+    total_overload_energy_kwh: float = Field(title="Total overload energy (kWh)")
     overload_hour: int | None
-    hidden_overload_share: float
+    hidden_overload_share: float = Field(title="Hidden overload share")
+
+
+OVERLOAD_METRICS = (
+    "transformers_overloaded_share",
+    "mean_peak_utilisation",
+    "worst_peak_utilisation",
+    "total_overload_energy_kwh",
+    "hidden_overload_share",
+)
+"""The fields of ``ReplicationOverload`` reported as intervals; the overload hour is not."""

@@ -1,39 +1,49 @@
-"""Command line for fleet-sim."""
+"""Command line for fleet-sim.
 
-import contextvars
-from collections.abc import Callable
+Commands that fetch prices pass ``ctx.obj`` to the price source as its
+opener. The installed command leaves it unset and fetches from Octopus;
+tests set it with ``CliRunner().invoke(app, args, obj=opener)``.
+"""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
-from typer._click.exceptions import ClickException  # Typer vendors Click
 
 from fleet_sim.commands import run_fleet, run_home, run_saved_scenario
 from fleet_sim.data import AgilePriceSource
-from fleet_sim.models.prices import ClockChangeDayError
+from fleet_sim.data.fetch import LCL_CACHE_DIR
 from fleet_sim.render import show_run_fleet, show_run_home, show_run_scenario
 from fleet_sim.render.progress import ConsoleProgress
 
-_OPENER: contextvars.ContextVar[Callable[[str], bytes] | None] = contextvars.ContextVar(
-    "fleet_sim_price_opener",
-    default=None,
-)
-
 app = typer.Typer(
-    name="fleet-sim", no_args_is_help=True, pretty_exceptions_enable=False
+    name="fleet-sim",
+    help=(
+        "Schedule home batteries against half-hourly electricity prices. "
+        "run-scenario is the tool; run-home and run-fleet are the first two "
+        "steps of the walkthrough in the README."
+    ),
+    no_args_is_help=True,
+    pretty_exceptions_enable=False,
 )
-_DEFAULT_OUTPUT = Path("figures") / "day"
-_DEFAULT_HERDING = Path("figures") / "herding"
-_DEFAULT_PEAKS = Path("figures") / "peaks"
-_DEFAULT_FRAMES = Path("frames.json")
-_DEFAULT_SCENARIO_OUTPUT = Path("scenario-out")
-_DEFAULT_HOUSEHOLDS = Path(".cache") / "lcl" / "LCL-FullData.zip"
 
 
-@app.callback()
-def app_callback() -> None:
-    """Schedule home batteries against half-hourly electricity prices."""
+@contextmanager
+def _user_errors() -> Iterator[None]:
+    """Show an error the user can act on as one line, and exit with code 1.
+
+    ``ValueError`` covers bad input and bad data, ``ConfigFileError``
+    included; ``OSError`` covers missing files and failed downloads. Any
+    other exception is a bug and keeps its traceback.
+    """
+    try:
+        yield
+    except (ValueError, OSError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
 
 
 def _parse_date(value: str) -> date:
@@ -43,153 +53,95 @@ def _parse_date(value: str) -> date:
         raise typer.BadParameter(f"date must be YYYY-MM-DD (got {value})") from exc
 
 
-def main(
-    argv: list[str] | None = None,
-    opener: Callable[[str], bytes] | None = None,
-) -> int:
-    """Run the fleet-sim command in ``argv``.
+def _day_option(flag: str, help_text: str) -> Any:
+    """An option that reads one UK civil day written as YYYY-MM-DD."""
+    return typer.Option(flag, parser=_parse_date, metavar="YYYY-MM-DD", help=help_text)
 
-    ``opener`` is the price-fetch stand-in used by tests. The installed
-    command leaves it unset and fetches from Octopus.
-    """
-    token = _OPENER.set(opener)
-    try:
-        result = typer.main.get_command(app).main(
-            args=argv,
-            prog_name="fleet-sim",
-            standalone_mode=False,
-        )
-    except ClickException as exc:
-        exc.show()
-        return exc.exit_code
-    finally:
-        _OPENER.reset(token)
-    if isinstance(result, int):
-        return result
-    return 0
+
+# Options shared by more than one command.
+_Region = Annotated[str, typer.Option(help="Octopus GSP letter, for example C")]
+_HomeConfig = Annotated[Path, typer.Option(help="Home config")]
+_AgileCacheDir = Annotated[
+    Path | None,
+    typer.Option(
+        help="Price cache directory (default: .cache/agile)", show_default=False
+    ),
+]
 
 
 @app.command("run-home")
 def run_home_command(
-    day: Annotated[
-        date,
-        typer.Option(
-            "--date",
-            parser=_parse_date,
-            metavar="YYYY-MM-DD",
-            help="UK civil day",
-        ),
-    ],
-    region: Annotated[str, typer.Option(help="Octopus GSP letter, for example C")],
-    config: Annotated[Path, typer.Option(help="Home config")] = Path("home.toml"),
-    output: Annotated[Path, typer.Option(help="Figure path without suffix")] = (
-        _DEFAULT_OUTPUT
+    ctx: typer.Context,
+    day: Annotated[date, _day_option("--date", "UK civil day")],
+    region: _Region,
+    config: _HomeConfig = Path("home.toml"),
+    output: Annotated[Path, typer.Option(help="Figure path without suffix")] = Path(
+        "figures/day"
     ),
-    cache_dir: Annotated[
-        Path | None,
-        typer.Option(
-            help="Price cache directory (default: .cache/agile)",
-            show_default=False,
-        ),
-    ] = None,
+    cache_dir: _AgileCacheDir = None,
 ) -> None:
-    """Fetch one day of Agile prices and schedule one home."""
-    try:
-        report, n = run_home(
+    """Walkthrough step 1: fetch one day of Agile prices and schedule one home."""
+    with _user_errors():
+        run = run_home(
             day,
             region,
             config_path=config,
             output=output,
             price_source=AgilePriceSource(
                 cache_dir=cache_dir,
-                opener=_OPENER.get(),
+                opener=ctx.obj,
             ),
         )
-    except (ClockChangeDayError, FileNotFoundError, ValueError) as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(code=1) from exc
-    show_run_home(report, n, output)
+    show_run_home(run)
 
 
 @app.command("run-fleet")
 def run_fleet_command(
+    ctx: typer.Context,
     n_homes: Annotated[int, typer.Option("--homes", help="Number of identical homes")],
-    start: Annotated[
-        date,
-        typer.Option(
-            "--start",
-            parser=_parse_date,
-            metavar="YYYY-MM-DD",
-            help="First UK civil day",
-        ),
-    ],
-    end: Annotated[
-        date,
-        typer.Option(
-            "--end",
-            parser=_parse_date,
-            metavar="YYYY-MM-DD",
-            help="Last UK civil day",
-        ),
-    ],
-    region: Annotated[str, typer.Option(help="Octopus GSP letter, for example C")],
-    config: Annotated[Path, typer.Option(help="Home config")] = Path("home.toml"),
-    frames: Annotated[Path, typer.Option(help="Frame file")] = _DEFAULT_FRAMES,
+    start: Annotated[date, _day_option("--start", "First UK civil day")],
+    end: Annotated[date, _day_option("--end", "Last UK civil day")],
+    region: _Region,
+    config: _HomeConfig = Path("home.toml"),
+    frames: Annotated[Path, typer.Option(help="Frame file")] = Path("frames.json"),
     herding: Annotated[
         Path, typer.Option(help="Herding figure path without suffix")
-    ] = (_DEFAULT_HERDING),
+    ] = Path("figures/herding"),
     peaks: Annotated[
         Path, typer.Option(help="Daily-peak figure path without suffix")
-    ] = (_DEFAULT_PEAKS),
-    cache_dir: Annotated[
-        Path | None,
-        typer.Option(
-            help="Price cache directory (default: .cache/agile)",
-            show_default=False,
-        ),
-    ] = None,
+    ] = Path("figures/peaks"),
+    cache_dir: _AgileCacheDir = None,
 ) -> None:
-    """Run identical homes over a date range and save the herding figures."""
-    try:
-        with ConsoleProgress() as progress:
-            report, herding_day = run_fleet(
-                n_homes=n_homes,
-                start=start,
-                end=end,
-                region=region,
-                config_path=config,
-                frames_path=frames,
-                herding_output=herding,
-                peaks_output=peaks,
-                price_source=AgilePriceSource(
-                    cache_dir=cache_dir,
-                    opener=_OPENER.get(),
-                ),
-                progress=progress,
-            )
-    except (ClockChangeDayError, FileNotFoundError, ValueError) as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(code=1) from exc
-    show_run_fleet(
-        report,
-        n_homes=n_homes,
-        region=region,
-        frames_path=frames,
-        herding_path=herding,
-        peaks_path=peaks,
-        herding_day=herding_day,
-    )
+    """Walkthrough step 2: identical homes over a date range, and the herding figures."""
+    with _user_errors(), ConsoleProgress() as progress:
+        run = run_fleet(
+            n_homes=n_homes,
+            start=start,
+            end=end,
+            region=region,
+            config_path=config,
+            frames_path=frames,
+            herding_output=herding,
+            peaks_output=peaks,
+            price_source=AgilePriceSource(
+                cache_dir=cache_dir,
+                opener=ctx.obj,
+            ),
+            progress=progress,
+        )
+    show_run_fleet(run)
 
 
 @app.command("run-scenario")
 def run_scenario_command(
+    ctx: typer.Context,
     scenario: Annotated[Path, typer.Argument(help="Scenario TOML file")],
     households: Annotated[
         Path, typer.Option(help="Low Carbon London demand file")
-    ] = _DEFAULT_HOUSEHOLDS,
-    output: Annotated[Path, typer.Option(help="Directory for frames and figures")] = (
-        _DEFAULT_SCENARIO_OUTPUT
-    ),
+    ] = LCL_CACHE_DIR / "LCL-FullData.zip",
+    output: Annotated[
+        Path, typer.Option(help="Directory for frames and figures")
+    ] = Path("scenario-out"),
     max_households: Annotated[
         int,
         typer.Option(help="Households to read, in file order"),
@@ -199,32 +151,33 @@ def run_scenario_command(
         typer.Option(
             help=(
                 "Price cache directory (default: .cache/agile, or for a "
-                "[market] scenario the price-curve cache, .cache/prices)"
+                "\\[market] scenario the price-curve cache, .cache/prices)"
             ),
             show_default=False,
         ),
     ] = None,
+    calibration: Annotated[
+        Path,
+        typer.Option(
+            help="Price-curve calibration for a \\[market] scenario: its cache and fuel cost"
+        ),
+    ] = Path("calibration/price_curves.toml"),
     release: Annotated[
         bool,
         typer.Option("--release", help="Refuse to finish while a stub is active"),
     ] = False,
 ) -> None:
-    """Run a scenario for its replications and save frames and figures."""
-    try:
-        with ConsoleProgress() as progress:
-            result = run_saved_scenario(
-                scenario,
-                households_path=households,
-                output_dir=output,
-                price_source=AgilePriceSource(
-                    cache_dir=cache_dir, opener=_OPENER.get()
-                ),
-                max_households=max_households,
-                price_cache_dir=cache_dir,
-                progress=progress,
-                release=release,
-            )
-    except (ClockChangeDayError, FileNotFoundError, ValueError) as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(code=1) from exc
+    """Run a scenario file for its replications and save frames and figures."""
+    with _user_errors(), ConsoleProgress() as progress:
+        result = run_saved_scenario(
+            scenario,
+            households_path=households,
+            output_dir=output,
+            price_source=AgilePriceSource(cache_dir=cache_dir, opener=ctx.obj),
+            max_households=max_households,
+            price_cache_dir=cache_dir,
+            calibration_path=calibration,
+            progress=progress,
+            release=release,
+        )
     show_run_scenario(result)

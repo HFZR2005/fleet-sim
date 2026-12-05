@@ -14,10 +14,8 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.optimize import Bounds, LinearConstraint, milp
 
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.home import HomeDay, Schedule
-
-# (DT) in docs/formulation.md. Energy in a slot is power times this factor.
-SLOT_HOURS = 0.5
 
 # Values inside the solver's feasibility noise. A residual past _VIOLATION
 # is a failed solve.
@@ -206,7 +204,7 @@ def _objective(
     """
     cost = np.zeros(variables.count, dtype=np.float64)
     for slot, price in enumerate(day.price_p_per_kwh):
-        cost[variables.grid_import(slot)] = (price + adjustment[slot]) * SLOT_HOURS
+        cost[variables.grid_import(slot)] = (price + adjustment[slot]) * HOURS_PER_SLOT
     return cost
 
 
@@ -244,8 +242,8 @@ def _soc_constraint(day: HomeDay, variables: HomeColumns) -> LinearConstraint:
     otherwise.
     """
     battery = day.battery
-    stored_per_charge_kw = SLOT_HOURS * battery.eta_charge / battery.capacity_kwh
-    released_per_discharge_kw = SLOT_HOURS / (
+    stored_per_charge_kw = HOURS_PER_SLOT * battery.eta_charge / battery.capacity_kwh
+    released_per_discharge_kw = HOURS_PER_SLOT / (
         battery.eta_discharge * battery.capacity_kwh
     )
     rows: list[list[float]] = []
@@ -383,7 +381,7 @@ def _import_cost_pence(
     in ``docs/formulation.md`` when every price adjustment is zero.
     """
     return sum(
-        price * imported * SLOT_HOURS
+        price * imported * HOURS_PER_SLOT
         for price, imported in zip(price_p_per_kwh, grid_import_kw, strict=True)
     )
 

@@ -5,7 +5,7 @@ import random
 import pytest
 
 from fleet_sim.models import BatterySpec, ComparisonReport, HomeDay, Schedule
-from fleet_sim.models.home import SLOTS_PER_DAY
+from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.optimise import charge_cheapest_slots, compare_cheapest_slots
 
 _ABS = 1e-5
