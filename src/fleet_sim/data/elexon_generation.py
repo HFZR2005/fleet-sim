@@ -14,13 +14,13 @@ from __future__ import annotations
 import json
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-_DEFAULT_CACHE_DIR = Path(".cache") / "prices"
+from fleet_sim.data.fetch import PRICE_CACHE_DIR, Opener, fetch_url, write_atomically
+
 _BASE_URL = "https://data.elexon.co.uk/bmrs/api/v1/datasets/FUELHH/stream"
 
 
@@ -38,11 +38,11 @@ def load_elexon_wind(
     *,
     year: int,
     cache_dir: Path | None = None,
-    opener: Callable[[str], bytes] | None = None,
+    opener: Opener | None = None,
 ) -> list[ElexonWindRow]:
     """Load half-hourly wind generation for one year, cached per month."""
-    directory = _DEFAULT_CACHE_DIR if cache_dir is None else cache_dir
-    fetch = _urlopen if opener is None else opener
+    directory = PRICE_CACHE_DIR if cache_dir is None else cache_dir
+    fetch = fetch_url if opener is None else opener
 
     rows: list[ElexonWindRow] = []
     for month in range(1, 13):
@@ -52,7 +52,7 @@ def load_elexon_wind(
             raw = cache_path.read_bytes()
         else:
             raw = _download_month(fetch, year, month)
-            _write_cache(cache_path, raw)
+            write_atomically(cache_path, raw)
 
         rows.extend(_parse_response(raw, year))
 
@@ -61,7 +61,7 @@ def load_elexon_wind(
 
 
 def _download_month(
-    fetch: Callable[[str], bytes],
+    fetch: Opener,
     year: int,
     month: int,
 ) -> bytes:
@@ -114,18 +114,3 @@ def _parse_response(raw: bytes, year: int) -> list[ElexonWindRow]:
         rows.append(row)
 
     return rows
-
-
-def _write_cache(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_bytes(data)
-    tmp.replace(path)
-
-
-def _urlopen(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=30) as resp:
-        body = resp.read()
-    if not isinstance(body, bytes):
-        raise TypeError(f"Elexon response was {type(body).__name__}, expected bytes")
-    return body

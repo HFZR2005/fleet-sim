@@ -1,7 +1,6 @@
 """Agile import prices from a saved fixture. These tests never touch the network."""
 
 import json
-from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import unquote
@@ -11,6 +10,7 @@ from pydantic import ValidationError
 
 from fleet_sim.data import load_agile_import_prices
 from fleet_sim.data.agile import AGILE_IMPORT_PRODUCT
+from fleet_sim.data.fetch import Opener
 from fleet_sim.models import ClockChangeDayError, PriceSeries
 
 FIXTURE = Path(__file__).parent / "fixtures" / "agile_import_c_2024-06-15.json"
@@ -19,7 +19,7 @@ DAY = date(2024, 6, 15)
 START = datetime(2024, 6, 14, 23, 0, tzinfo=UTC)
 
 
-def _opener(body: bytes, calls: list[str]) -> Callable[[str], bytes]:
+def _opener(body: bytes, calls: list[str]) -> Opener:
     def opener(url: str) -> bytes:
         calls.append(url)
         return body

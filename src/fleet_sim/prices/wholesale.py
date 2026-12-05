@@ -9,7 +9,6 @@ See ``docs/data/agile.md`` for the formula and its derivation.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -20,6 +19,7 @@ from fleet_sim.data.agile_formula import (
     version_date_ranges,
 )
 from fleet_sim.data.agile_history import HistoricalRate, load_agile_rates
+from fleet_sim.data.fetch import Opener
 
 
 def load_wholesale_prices(
@@ -61,7 +61,7 @@ def invert_rates(
     period_from: datetime,
     period_to: datetime,
     cache_dir: Path | None = None,
-    opener: Callable[[str], bytes] | None = None,
+    opener: Opener | None = None,
 ) -> list[InvertedRate]:
     """Invert Agile rates to wholesale for the full date range.
 

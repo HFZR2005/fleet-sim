@@ -12,12 +12,12 @@ See ``docs/data/residual-load.md`` for the full derivation.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
 from statistics import fmean
 
 from fleet_sim.data.elexon_generation import ElexonWindRow, load_elexon_wind
+from fleet_sim.data.fetch import Opener
 from fleet_sim.data.neso_demand import NesoDemandRow, load_neso_demand
 from fleet_sim.data.settlement import period_to_utc
 
@@ -27,8 +27,8 @@ def load_residual_load(
     start_year: int,
     end_year: int,
     cache_dir: Path | None = None,
-    opener_neso: Callable[[str], bytes] | None = None,
-    opener_elexon: Callable[[str], bytes] | None = None,
+    neso_opener: Opener | None = None,
+    elexon_opener: Opener | None = None,
 ) -> list[tuple[datetime, float]]:
     """Return ``(timestamp_utc, residual_load_gw)`` pairs.
 
@@ -42,12 +42,12 @@ def load_residual_load(
 
     for year in range(start_year, end_year + 1):
         for d_row in load_neso_demand(
-            year=year, cache_dir=cache_dir, opener=opener_neso
+            year=year, cache_dir=cache_dir, opener=neso_opener
         ):
             demand_by_key[(d_row.settlement_date, d_row.settlement_period)] = d_row
 
         for w_row in load_elexon_wind(
-            year=year, cache_dir=cache_dir, opener=opener_elexon
+            year=year, cache_dir=cache_dir, opener=elexon_opener
         ):
             wind_by_key[(w_row.settlement_date, w_row.settlement_period)] = w_row
 

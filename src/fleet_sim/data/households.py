@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from fleet_sim.data.demand import elexon_season
+from fleet_sim.data.fetch import LCL_CACHE_DIR
 from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.models.demand import (
     DemandFallback,
@@ -26,7 +27,6 @@ from fleet_sim.models.demand import (
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.random_streams import RandomStreams
 
-_CACHE_DIR = Path(".cache") / "lcl"
 _CACHE_NAME = "household_days.csv"
 _HALF_HOUR = timedelta(minutes=30)
 _COMMON_YEAR = 2001
@@ -177,7 +177,7 @@ def ingest_low_carbon_london(source: Path, *, cache_dir: Path | None = None) -> 
     the partitioned CSVs. The cache is ``.cache/lcl`` unless ``cache_dir`` is
     set. The official download is not written into the repository.
     """
-    directory = _CACHE_DIR if cache_dir is None else cache_dir
+    directory = LCL_CACHE_DIR if cache_dir is None else cache_dir
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / _CACHE_NAME
     with target.open("w", newline="", encoding="utf-8") as handle:

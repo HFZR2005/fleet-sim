@@ -8,6 +8,7 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from fleet_sim.cli import app
+from fleet_sim.data.fetch import Opener
 
 _PRICE_INPUTS = Path(__file__).parent / "fixtures" / "price_inputs_2024-06-15"
 
@@ -37,7 +38,7 @@ def cli() -> Callable[..., Result]:
     so a crash fails the test with its traceback.
     """
 
-    def run(args: list[str], opener: Callable[[str], bytes] | None = None) -> Result:
+    def run(args: list[str], opener: Opener | None = None) -> Result:
         return CliRunner().invoke(app, args, obj=opener, catch_exceptions=False)
 
     return run

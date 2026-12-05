@@ -15,6 +15,7 @@ import typer
 
 from fleet_sim.commands import run_fleet, run_home, run_saved_scenario
 from fleet_sim.data import AgilePriceSource
+from fleet_sim.data.fetch import LCL_CACHE_DIR
 from fleet_sim.render import show_run_fleet, show_run_home, show_run_scenario
 from fleet_sim.render.progress import ConsoleProgress
 
@@ -137,7 +138,7 @@ def run_scenario_command(
     scenario: Annotated[Path, typer.Argument(help="Scenario TOML file")],
     households: Annotated[
         Path, typer.Option(help="Low Carbon London demand file")
-    ] = Path(".cache/lcl/LCL-FullData.zip"),
+    ] = LCL_CACHE_DIR / "LCL-FullData.zip",
     output: Annotated[
         Path, typer.Option(help="Directory for frames and figures")
     ] = Path("scenario-out"),

@@ -7,12 +7,12 @@ rejected by ``london_day_bounds_utc`` before any request.
 import json
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from fleet_sim.data.fetch import AGILE_CACHE_DIR, Opener, fetch_url, write_atomically
 from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.models.prices import (
     PriceSeries,
@@ -22,7 +22,6 @@ from fleet_sim.models.prices import (
 
 AGILE_IMPORT_PRODUCT = "AGILE-24-10-01"
 _HALF_HOUR = timedelta(minutes=30)
-_DEFAULT_CACHE_DIR = Path(".cache") / "agile"
 
 
 class _UnitRate(BaseModel):
@@ -47,7 +46,7 @@ class AgilePriceSource:
         self,
         *,
         cache_dir: Path | None = None,
-        opener: Callable[[str], bytes] | None = None,
+        opener: Opener | None = None,
     ) -> None:
         self._cache_dir = cache_dir
         self._opener = opener
@@ -71,7 +70,7 @@ def load_agile_import_prices(
     region: str,
     *,
     cache_dir: Path | None = None,
-    opener: Callable[[str], bytes] | None = None,
+    opener: Opener | None = None,
 ) -> PriceSeries:
     """Return Agile import prices for one region and one UK civil ``day``.
 
@@ -87,25 +86,16 @@ def load_agile_import_prices(
     """
     region_code = require_gsp_region(region)
     start, end = london_day_bounds_utc(day)
-    directory = _DEFAULT_CACHE_DIR if cache_dir is None else cache_dir
+    directory = AGILE_CACHE_DIR if cache_dir is None else cache_dir
     path = directory / f"{AGILE_IMPORT_PRODUCT}_{region_code}_{day.isoformat()}.json"
     if path.is_file():
         return _read_cache(path, day=day, region=region_code)
 
-    fetch = _urlopen if opener is None else opener
+    fetch = fetch_url if opener is None else opener
     rates = _download_rates(fetch, _first_page_url(region_code, start, end))
     series = _series_from_rates(region_code, day, start, end, rates)
-    _write_cache(path, series)
+    write_atomically(path, series.model_dump_json().encode())
     return series
-
-
-def _urlopen(url: str) -> bytes:
-    # No timeout is set by urllib, so a stalled connection would wait forever.
-    with urllib.request.urlopen(url, timeout=30) as response:
-        body = response.read()
-    if not isinstance(body, bytes):
-        raise TypeError(f"Agile response was {type(body).__name__}, expected bytes")
-    return body
 
 
 def _first_page_url(region: str, start: datetime, end: datetime) -> str:
@@ -124,7 +114,7 @@ def _zulu(stamp: datetime) -> str:
     return stamp.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _download_rates(opener: Callable[[str], bytes], url: str) -> list[_UnitRate]:
+def _download_rates(fetch: Opener, url: str) -> list[_UnitRate]:
     seen: set[str] = set()
     rates: list[_UnitRate] = []
     page_url: str | None = url
@@ -134,7 +124,7 @@ def _download_rates(opener: Callable[[str], bytes], url: str) -> list[_UnitRate]
         if len(seen) >= SLOTS_PER_DAY:
             raise ValueError("Agile rates response has too many pages")
         seen.add(page_url)
-        page = _read_page(opener(page_url))
+        page = _read_page(fetch(page_url))
         rates.extend(page.results)
         if page.next is None:
             page_url = None
@@ -220,10 +210,3 @@ def _read_cache(path: Path, *, day: date, region: str) -> PriceSeries:
             f"{series.day.isoformat()}, not region {region} on {day.isoformat()}"
         )
     return series
-
-
-def _write_cache(path: Path, series: PriceSeries) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(series.model_dump_json(), encoding="utf-8")
-    temporary.replace(path)

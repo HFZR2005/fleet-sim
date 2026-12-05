@@ -6,7 +6,6 @@ All tests use opener injection and tmp_path — no network calls.
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -18,13 +17,14 @@ from fleet_sim.data.carbon_price import (
     parse_ccm_html,
     parse_eu_ets_csv,
 )
+from fleet_sim.data.fetch import Opener
 from fleet_sim.data.gas_price import load_gas_prices
 from fleet_sim.prices.fuel_cost import compute_fuel_cost
 
 _FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def _gas_opener(calls: list[str]) -> Callable[[str], bytes]:
+def _gas_opener(calls: list[str]) -> Opener:
     """Serve the ONS landing page, then the fixture XLSX.
 
     The fixture has SAP 2.5, 3.0, 1.5 p/kWh for 2023-06-15..17.

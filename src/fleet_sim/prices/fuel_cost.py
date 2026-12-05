@@ -11,11 +11,11 @@ See ``docs/data/fuel-cost.md``, §Formula.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
 
 from fleet_sim.data.carbon_price import load_carbon_prices
+from fleet_sim.data.fetch import Opener
 from fleet_sim.data.gas_price import load_gas_prices
 from fleet_sim.data.settlement import settlement_periods_utc
 
@@ -28,8 +28,8 @@ def compute_fuel_cost(
     gas_carbon_intensity: float,
     include_carbon_price_support: bool,
     cache_dir: Path | None = None,
-    gas_opener: Callable[[str], bytes] | None = None,
-    carbon_opener: Callable[[str], bytes] | None = None,
+    gas_opener: Opener | None = None,
+    carbon_opener: Opener | None = None,
 ) -> list[tuple[datetime, float]]:
     """Return ``(settlement_start_utc, fuel_cost_gbp_per_mwh)`` pairs.
 

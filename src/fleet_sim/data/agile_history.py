@@ -14,13 +14,13 @@ from __future__ import annotations
 import json
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from fleet_sim.data.agile_formula import version_date_ranges
+from fleet_sim.data.fetch import PRICE_CACHE_DIR, Opener, fetch_url, write_atomically
 from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.models.prices import (
     PriceSeries,
@@ -28,7 +28,6 @@ from fleet_sim.models.prices import (
     require_gsp_region,
 )
 
-_DEFAULT_CACHE_DIR = Path(".cache") / "prices"
 _PAGE_SIZE = 1500
 
 
@@ -58,15 +57,15 @@ def load_agile_rates(
     period_from: datetime,
     period_to: datetime,
     cache_dir: Path | None = None,
-    opener: Callable[[str], bytes] | None = None,
+    opener: Opener | None = None,
 ) -> list[HistoricalRate]:
     """Fetch Agile rates for one product/region over a date range.
 
     Rates are cached on disk per (product, region, year-month) so repeated
     calls skip the network.  Pass *opener* to inject a test double.
     """
-    directory = _DEFAULT_CACHE_DIR if cache_dir is None else cache_dir
-    fetch = _urlopen if opener is None else opener
+    directory = PRICE_CACHE_DIR if cache_dir is None else cache_dir
+    fetch = fetch_url if opener is None else opener
 
     all_rates: list[HistoricalRate] = []
     cursor = _month_start(period_from)
@@ -82,7 +81,10 @@ def load_agile_rates(
             rates = _read_cache(cache_path)
         else:
             rates = _download_range(fetch, product, region, cursor, chunk_end)
-            _write_cache(cache_path, rates)
+            write_atomically(
+                cache_path,
+                json.dumps([r.model_dump(mode="json") for r in rates]).encode(),
+            )
 
         for rate in rates:
             stamp = rate.valid_from.replace(tzinfo=UTC)
@@ -110,7 +112,7 @@ class HistoricalAgileSource:
         self,
         *,
         cache_dir: Path | None = None,
-        opener: Callable[[str], bytes] | None = None,
+        opener: Opener | None = None,
     ) -> None:
         self._cache_dir = cache_dir
         self._opener = opener
@@ -159,7 +161,7 @@ _HALF_HOUR = timedelta(minutes=30)
 
 
 def _download_range(
-    opener: Callable[[str], bytes],
+    fetch: Opener,
     product: str,
     region: str,
     period_from: datetime,
@@ -187,7 +189,7 @@ def _download_range(
             raise ValueError("Agile rates response has too many pages")
         pages_seen.add(url)
 
-        body = opener(url)
+        body = fetch(url)
         page = _parse_page(body)
         rates.extend(page.results)
         if page.next is None:
@@ -216,14 +218,6 @@ def _read_cache(path: Path) -> list[HistoricalRate]:
     return [HistoricalRate.model_validate(r) for r in raw]
 
 
-def _write_cache(path: Path, rates: list[HistoricalRate]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    data = [r.model_dump(mode="json") for r in rates]
-    temporary.write_text(json.dumps(data), encoding="utf-8")
-    temporary.replace(path)
-
-
 def _month_start(dt: datetime) -> datetime:
     return datetime(dt.year, dt.month, 1, tzinfo=UTC)
 
@@ -236,11 +230,3 @@ def _next_month(dt: datetime) -> datetime:
 
 def _zulu(stamp: datetime) -> str:
     return stamp.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _urlopen(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=30) as response:
-        body = response.read()
-    if not isinstance(body, bytes):
-        raise TypeError(f"Agile response was {type(body).__name__}, expected bytes")
-    return body
