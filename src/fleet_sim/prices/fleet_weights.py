@@ -21,10 +21,10 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
+from fleet_sim.experiments.scenario import collect_days, load_scenario
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.prices import PriceSeries, civil_days, require_gsp_region
 from fleet_sim.models.scenario import Scenario
-from fleet_sim.scenario import collect_days, load_scenario
 
 Simulate = Callable[[Scenario, PriceSource], list[Frame]]
 """Solve ``scenario`` over its whole date range and return its frames."""

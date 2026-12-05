@@ -12,6 +12,7 @@ from fleet_sim.commands.outputs import run_metadata, write_json
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.experiments.report import run_experiment
+from fleet_sim.experiments.scenario import collect_days, load_scenario
 from fleet_sim.experiments.sweep import run_penetration_sweep
 from fleet_sim.fleet.frames import write_frames
 from fleet_sim.fleet.network import ROOT_NODE_ID
@@ -28,7 +29,6 @@ from fleet_sim.models.results import (
 )
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import RunProgress
-from fleet_sim.scenario import collect_days, load_scenario
 from fleet_sim.viz.results import plot_diversity_day, plot_penetration_curve
 from fleet_sim.viz.save import save_figure
 

@@ -8,6 +8,7 @@ import pytest
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import FixturePriceSource
+from fleet_sim.experiments.scenario import load_scenario
 from fleet_sim.fleet.generate import generate_fleet
 from fleet_sim.models.market import MarketSettings
 from fleet_sim.models.prices import PriceSeries, london_day_bounds_utc
@@ -16,7 +17,6 @@ from fleet_sim.models.scenario import (
     BatteryProductSpec,
     Scenario,
 )
-from fleet_sim.scenario import load_scenario
 
 _ROOT = Path(__file__).parents[1]
 _FIXTURE = _ROOT / "tests" / "fixtures" / "lcl_household_days.csv"

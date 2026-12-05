@@ -35,6 +35,7 @@ import numpy.typing as npt
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.experiments.report import replication_seed, t_interval
+from fleet_sim.experiments.scenario import load_scenario
 from fleet_sim.fleet.generate import generate_fleet, with_demand
 from fleet_sim.fleet.market import solve_market_day
 from fleet_sim.fleet.price_inputs import day_price_inputs
@@ -44,7 +45,6 @@ from fleet_sim.models.market import MarketDay
 from fleet_sim.prices.config import load_config
 from fleet_sim.prices.parameters import load_price_model
 from fleet_sim.random_streams import RandomStreams
-from fleet_sim.scenario import load_scenario
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SCENARIO = _ROOT / "scenarios" / "market-sweep.toml"

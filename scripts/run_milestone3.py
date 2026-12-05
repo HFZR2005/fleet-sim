@@ -20,12 +20,12 @@ from fleet_sim.experiments import (
     run_experiment,
     run_penetration_sweep,
 )
+from fleet_sim.experiments.scenario import collect_days, load_scenario
 from fleet_sim.fleet.network import ROOT_NODE_ID
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import RunProgress
 from fleet_sim.render.progress import ConsoleProgress
-from fleet_sim.scenario import collect_days, load_scenario
 
 _ROOT = Path(__file__).resolve().parents[1]
 _ZIP = _ROOT / ".cache" / "lcl" / "LCL-FullData.zip"

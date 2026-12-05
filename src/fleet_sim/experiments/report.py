@@ -14,6 +14,7 @@ from scipy.stats import t
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
+from fleet_sim.experiments.scenario import collect_days
 from fleet_sim.models.results import (
     ConfidenceInterval,
     DayMetrics,
@@ -23,7 +24,6 @@ from fleet_sim.models.results import (
 )
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import NullProgress, RunProgress
-from fleet_sim.scenario import collect_days
 
 _LEVEL = 0.95
 _METRICS = (

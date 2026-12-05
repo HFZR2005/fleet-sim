@@ -1,7 +1,7 @@
 ---
 covers:
   - commands/network.py
-  - commands/scenario.py
+  - commands/run_scenario.py
   - fleet/generate.py
   - fleet/topology.py
   - fleet/solve.py

@@ -3,7 +3,7 @@ covers:
   - experiments/report.py
   - random_streams.py
   - commands/network.py
-  - commands/scenario.py
+  - commands/run_scenario.py
 ---
 
 # Experiments
