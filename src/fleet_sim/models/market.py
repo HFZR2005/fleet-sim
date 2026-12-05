@@ -135,10 +135,11 @@ class MarketDay(BaseModel):
     """One fleet-day solved in the loop.
 
     ``added_load_gw`` is b* per slot, ``prices`` is P(b*) and
-    ``historical_prices`` is P(0). ``joint`` and ``replanned`` are the two
-    allocations of b* across homes (Open choices). Both list every home, so
-    the network can evaluate either; a home without a battery is the same in
-    both. ``battery_home_ids`` names the homes with a battery.
+    ``historical_prices`` is P(0). ``allocations`` holds the two ways of
+    sharing b* across homes (Open choices): ``joint``, the program's own
+    schedules, and ``replanned``, each home solved alone at P(b*). Both list
+    every home, so the network can evaluate either; a home without a battery
+    is the same in both. ``battery_home_ids`` names the homes with a battery.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -148,8 +149,7 @@ class MarketDay(BaseModel):
     prices: PriceSeries
     historical_prices: PriceSeries
     battery_home_ids: list[str]
-    joint: list[SolvedHome]
-    replanned: list[SolvedHome]
+    allocations: dict[str, list[SolvedHome]]
     diagnostics: EquilibriumDiagnostics
 
 

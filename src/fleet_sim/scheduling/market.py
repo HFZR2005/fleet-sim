@@ -7,6 +7,7 @@ See ``docs/formulation.md``, Fleet in the loop.
 
 import math
 from dataclasses import dataclass
+from datetime import date
 from typing import Protocol
 
 import numpy as np
@@ -24,12 +25,18 @@ from fleet_sim.models.market import (
     MarketSettings,
 )
 from fleet_sim.models.prices import PriceSeries, require_gsp_region
+from fleet_sim.models.scheduling import ScheduledDay
 from fleet_sim.optimise.home import SLOT_HOURS, HomeProblem, build_home
 from fleet_sim.scheduling.independent import solve_fleet
 
 # A home-slot whose charge and discharge both exceed this charges and
 # discharges together, against (MODE).
 _MODE_BREAK_KW = 1e-6
+
+JOINT = "joint"
+"""The equilibrium program's own schedules."""
+REPLANNED = "replanned"
+"""Each home solved alone at the equilibrium prices."""
 
 
 class DayPricing(Protocol):
@@ -230,6 +237,39 @@ def _link_rows(homes: list[HomeProblem], home_columns: int, segments: int) -> co
     )
 
 
+class MarketScheduler:
+    """The fleet in the loop: each day's price equilibrium, both allocations.
+
+    Implements ``Scheduler``. ``inputs`` holds each day's price inputs;
+    ``national_batteries`` is M, the national fleet the local fleet stands
+    for. See ``solve_market_day``.
+    """
+
+    def __init__(
+        self,
+        inputs: dict[date, DayPricing],
+        national_batteries: float,
+        settings: MarketSettings,
+    ) -> None:
+        self._inputs = inputs
+        self._national_batteries = national_batteries
+        self._settings = settings
+
+    def schedule(self, fleet: Fleet, day: date) -> ScheduledDay:
+        """Solve the day's equilibrium; its prices are P(b*)."""
+        if day not in self._inputs:
+            raise KeyError(f"no price inputs for {day.isoformat()}")
+        market = solve_market_day(
+            fleet, self._inputs[day], self._national_batteries, self._settings
+        )
+        return ScheduledDay(
+            day=day,
+            prices=market.prices,
+            allocations=market.allocations,
+            market=market,
+        )
+
+
 def solve_market_day(
     fleet: Fleet,
     inputs: DayPricing,
@@ -315,8 +355,7 @@ def solve_market_day(
         prices=prices,
         historical_prices=historical,
         battery_home_ids=[day.home_id for day in days],
-        joint=joint,
-        replanned=replanned,
+        allocations={JOINT: joint, REPLANNED: replanned},
         diagnostics=diagnostics,
     )
 
@@ -337,8 +376,7 @@ def _historical_day(
         prices=historical,
         historical_prices=historical,
         battery_home_ids=battery_home_ids,
-        joint=homes,
-        replanned=homes,
+        allocations={JOINT: homes, REPLANNED: homes},
         diagnostics=EquilibriumDiagnostics(
             linearisation_error_p_per_kwh=0.0,
             mode_break_slots=0,
@@ -444,7 +482,7 @@ def market_metrics(days: list[MarketDay]) -> MarketMetrics:
     battery_homes = len(days[0].battery_home_ids)
     if battery_homes == 0:
         raise ValueError("market metrics need at least one battery home")
-    n_homes = len(days[0].joint)
+    n_homes = len(days[0].allocations[JOINT])
 
     net_kw = np.zeros((len(days), SLOTS_PER_DAY), dtype=np.float64)
     saving_p = 0.0
@@ -457,7 +495,7 @@ def market_metrics(days: list[MarketDay]) -> MarketMetrics:
         price = np.asarray(day.prices.price_p_per_kwh, dtype=np.float64)
         historical = np.asarray(day.historical_prices.price_p_per_kwh)
         batteries = set(day.battery_home_ids)
-        for home in day.joint:
+        for home in day.allocations[JOINT]:
             demand = np.asarray(home.demand_kw, dtype=np.float64)
             change_p += SLOT_HOURS * float(np.dot(price - historical, demand))
             if home.home_id not in batteries:

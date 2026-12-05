@@ -133,7 +133,7 @@ def uncoordinated(pool_path: Path, *, max_households: int = 100) -> Simulate:
         levels = scenario.penetration_levels()
         if len(levels) != 1:
             raise ValueError("the weighting scenario must name one penetration")
-        _days, _fallbacks, frames = collect_days(
+        _days, frames = collect_days(
             scenario,
             pool=pool,
             price_source=price_source,

@@ -172,7 +172,7 @@ def _flows(days: Sequence[MarketDay], allocation: str) -> tuple[Array, Array]:
 
 
 def _total(day: MarketDay, allocation: str, field: str) -> Array:
-    homes: list[SolvedHome] = day.joint if allocation == "joint" else day.replanned
+    homes: list[SolvedHome] = day.allocations[allocation]
     batteries = set(day.battery_home_ids)
     rows = [
         getattr(home.schedule, field) for home in homes if home.home_id in batteries

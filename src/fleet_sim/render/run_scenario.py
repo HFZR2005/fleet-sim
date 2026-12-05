@@ -33,6 +33,7 @@ _LABELS = {
 }
 
 _OVERLOADED = "transformers_overloaded_share"
+_ALLOCATION_LABELS = {"joint": "Joint", "replanned": "Re-planned"}
 _MARKET_LABELS = {
     "peak_added_load_gw": "Peak added load (GW)",
     "peak_added_load_hour": "Peak hour",
@@ -123,8 +124,12 @@ def _market_blocks(sweep: MarketSweep, *, stubbed: bool) -> list[Table | Text]:
             table.add_column(label, justify="right")
     overload = Table(title=f"{prefix}Transformers overloaded")
     _point_columns(overload)
-    for heading in ("Joint", "Change", "Re-planned", "Change"):
-        overload.add_column(heading, justify="right")
+    allocations = list(sweep.levels[0].overload)
+    for allocation in allocations:
+        overload.add_column(
+            _ALLOCATION_LABELS.get(allocation, allocation), justify="right"
+        )
+        overload.add_column("Change", justify="right")
     diagnostics = Table(title=f"{prefix}Diagnostics (worst over replications, days)")
     _point_columns(diagnostics)
     for heading in (
@@ -154,10 +159,14 @@ def _market_blocks(sweep: MarketSweep, *, stubbed: bool) -> list[Table | Text]:
         )
         overload.add_row(
             *point,
-            _ci(find_metric(level.joint_overload, _OVERLOADED)),
-            _ci(find_metric(level.joint_overload_change, _OVERLOADED)),
-            _ci(find_metric(level.replanned_overload, _OVERLOADED)),
-            _ci(find_metric(level.replanned_overload_change, _OVERLOADED)),
+            *(
+                _ci(find_metric(rows, _OVERLOADED))
+                for allocation in allocations
+                for rows in (
+                    level.overload[allocation],
+                    level.overload_change[allocation],
+                )
+            ),
         )
         d = level.diagnostics
         diagnostics.add_row(

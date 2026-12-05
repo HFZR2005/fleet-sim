@@ -279,7 +279,7 @@ def replication_means(
     label: str,
 ) -> dict[str, float]:
     """One replication's sample: each metric's mean over the date range."""
-    days, _fallbacks, _frames = collect_days(
+    days, _frames = collect_days(
         scenario,
         pool=pool,
         price_source=price_source,

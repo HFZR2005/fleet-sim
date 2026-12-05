@@ -13,10 +13,17 @@ replication. See ``docs/architecture.md``, Fleet in the loop.
 import time
 from dataclasses import dataclass, field
 from datetime import date
+from functools import partial
 from pathlib import Path
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 from fleet_sim.data.households import HouseholdDemandPool
+from fleet_sim.experiments.pipeline import (
+    SimulatedDay,
+    draw_fleet,
+    fleet_on_day,
+    simulate_days,
+)
 from fleet_sim.experiments.report import (
     estimates,
     paired_differences,
@@ -24,8 +31,6 @@ from fleet_sim.experiments.report import (
     require_replications,
 )
 from fleet_sim.fleet.frames import frames_for_day
-from fleet_sim.fleet.generate import generate_fleet, with_demand
-from fleet_sim.models.fleet import Fleet, FleetDay
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.market import (
     DiagnosticsRecord,
@@ -34,9 +39,6 @@ from fleet_sim.models.market import (
     MarketMetrics,
 )
 from fleet_sim.models.network import (
-    DayOverload,
-    HomeProfile,
-    NetworkSpec,
     ReplicationOverload,
 )
 from fleet_sim.models.prices import civil_days
@@ -53,15 +55,19 @@ from fleet_sim.network.overload import (
     day_overload,
     summarise_replication,
 )
-from fleet_sim.network.topology import assign_transformers, build_topology
+from fleet_sim.network.topology import build_topology
 from fleet_sim.prices.config import FuelCostConfig
 from fleet_sim.prices.parameters import load_price_model
 from fleet_sim.prices.price_inputs import day_price_inputs
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.random_streams import RandomStreams
-from fleet_sim.scheduling.market import market_metrics, solve_market_day
+from fleet_sim.scheduling.market import (
+    JOINT,
+    DayPricing,
+    MarketScheduler,
+    market_metrics,
+)
 
-Allocation = Literal["joint", "replanned"]
 _MARKET_METRICS = (
     "peak_added_load_gw",
     "peak_added_load_hour",
@@ -86,8 +92,7 @@ class _Samples:
     """One point's measures, one entry per replication."""
 
     market: list[MarketMetrics] = field(default_factory=list)
-    joint: list[ReplicationOverload] = field(default_factory=list)
-    replanned: list[ReplicationOverload] = field(default_factory=list)
+    overload: dict[str, list[ReplicationOverload]] = field(default_factory=dict)
     diagnostics: list[EquilibriumDiagnostics] = field(default_factory=list)
 
 
@@ -118,9 +123,9 @@ def run_market_experiment(
     models = settings.price_models()
     headline = (rhos[0], max(penetrations))
     dates = civil_days(scenario.start, scenario.end)
-    inputs = {
-        name: [
-            day_price_inputs(
+    inputs: dict[str, dict[date, DayPricing]] = {
+        name: {
+            day: day_price_inputs(
                 day,
                 scenario.region,
                 price_cache,
@@ -128,7 +133,7 @@ def run_market_experiment(
                 fuel_cost=fuel_cost,
             )
             for day in dates
-        ]
+        }
         for name in models
     }
 
@@ -152,36 +157,40 @@ def run_market_experiment(
     frames: list[Frame] = []
     frame_point = _Point(models[0], headline[0], levels[-1], headline[1])
 
+    network = Network(spec=spec)
     for rho in rhos:
         for penetration in penetrations:
             for index in range(scenario.replications):
-                fleets = _draw_fleets(
+                base = draw_fleet(
                     scenario,
                     pool,
-                    spec,
-                    rho,
-                    penetration,
                     replication_seed(scenario.seed, index),
-                    dates,
+                    penetration,
+                    spec=spec,
+                    rho=rho,
+                )
+                # Every model and M sees the same homes on the same days.
+                fleet_on = partial(
+                    fleet_on_day, base, pool, mode=scenario.mode, spec=spec
                 )
                 for name in models_at(rho, penetration):
                     for national_batteries in levels:
                         point = _Point(name, rho, national_batteries, penetration)
-                        label = (
-                            f"replication {index + 1}/{scenario.replications}, "
-                            f"{name}, ρ {rho}, M {national_batteries:,.0f}, "
-                            f"penetration {penetration:.0%}"
+                        days = simulate_days(
+                            dates,
+                            fleet_on=fleet_on,
+                            scheduler=MarketScheduler(
+                                inputs[name], national_batteries, settings
+                            ),
+                            network=network,
+                            progress=progress,
+                            label=(
+                                f"replication {index + 1}/{scenario.replications}, "
+                                f"{name}, ρ {rho}, M {national_batteries:,.0f}, "
+                                f"penetration {penetration:.0%}"
+                            ),
                         )
-                        days: list[MarketDay] = []
-                        for fleet, day_inputs in zip(fleets, inputs[name], strict=True):
-                            progress.detail(f"{label}, {day_inputs.day}")
-                            days.append(
-                                solve_market_day(
-                                    fleet, day_inputs, national_batteries, settings
-                                )
-                            )
-                            progress.advance()
-                        _record(samples[point], spec, days)
+                        _record(samples[point], days)
                         records.extend(
                             DiagnosticsRecord(
                                 price_model=name,
@@ -190,16 +199,14 @@ def run_market_experiment(
                                 penetration=penetration,
                                 replication=index,
                                 day=day.day,
-                                diagnostics=day.diagnostics,
+                                diagnostics=_equilibrium(day).diagnostics,
                             )
                             for day in days
                         )
                         if index == 0 and point == frame_point:
                             for day in days:
                                 frames.extend(
-                                    frames_for_day(
-                                        day.prices, _fleet_day(spec, day, "joint")
-                                    )
+                                    frames_for_day(day.prices, day.allocations[JOINT])
                                 )
 
     market_levels = [
@@ -219,37 +226,22 @@ def run_market_experiment(
     return MarketExperiment(sweep=sweep, records=records, frames=frames)
 
 
-def _draw_fleets(
-    scenario: Scenario,
-    pool: HouseholdDemandPool,
-    spec: NetworkSpec,
-    rho: float,
-    penetration: float,
-    seed: int,
-    dates: list[date],
-) -> list[Fleet]:
-    """One replication's fleet on each day, shared by every model and M."""
-    generated = generate_fleet(
-        pool,
-        scenario.start,
-        scenario.n_homes,
-        seed,
-        penetration,
-        region=scenario.region,
-        distribution=scenario.battery,
-        transformer_map=spec.home_transformer,
-        rho=rho,
-    )
-    base = assign_transformers(generated.fleet, spec)
-    return [with_demand(base, pool, day).fleet for day in dates]
-
-
-def _record(samples: _Samples, spec: NetworkSpec, days: list[MarketDay]) -> None:
+def _record(samples: _Samples, days: list[SimulatedDay]) -> None:
     """Add one replication's market and overload measures to ``samples``."""
-    samples.market.append(market_metrics(days))
-    samples.joint.append(_overload(spec, days, "joint"))
-    samples.replanned.append(_overload(spec, days, "replanned"))
-    samples.diagnostics.extend(day.diagnostics for day in days)
+    equilibria = [_equilibrium(day) for day in days]
+    samples.market.append(market_metrics(equilibria))
+    for name in days[0].allocations:
+        samples.overload.setdefault(name, []).append(
+            summarise_replication(
+                [day_overload(day.day, day.allocations[name].nodes) for day in days]
+            )
+        )
+    samples.diagnostics.extend(equilibrium.diagnostics for equilibrium in equilibria)
+
+
+def _equilibrium(day: SimulatedDay) -> MarketDay:
+    assert day.market is not None  # MarketScheduler always returns it
+    return day.market
 
 
 def _level(point: _Point, samples: _Samples, baseline: _Samples) -> MarketLevelResult:
@@ -261,13 +253,15 @@ def _level(point: _Point, samples: _Samples, baseline: _Samples) -> MarketLevelR
         national_batteries=point.national_batteries,
         penetration=point.penetration,
         market=estimates(samples.market, _MARKET_METRICS),
-        joint_overload=estimates(samples.joint, OVERLOAD_METRICS),
-        replanned_overload=estimates(samples.replanned, OVERLOAD_METRICS),
+        overload={
+            name: estimates(rows, OVERLOAD_METRICS)
+            for name, rows in samples.overload.items()
+        },
         market_change=_change(samples.market, baseline.market, _MARKET_METRICS),
-        joint_overload_change=_change(samples.joint, baseline.joint, OVERLOAD_METRICS),
-        replanned_overload_change=_change(
-            samples.replanned, baseline.replanned, OVERLOAD_METRICS
-        ),
+        overload_change={
+            name: _change(rows, baseline.overload[name], OVERLOAD_METRICS)
+            for name, rows in samples.overload.items()
+        },
         net_power_per_battery_home_kw=[
             sum(profile[slot] for profile in profiles) / len(profiles)
             for slot in range(len(profiles[0]))
@@ -289,29 +283,6 @@ def _change(
         left_label="in_the_loop",
         right_label="historical_prices",
     )
-
-
-def _fleet_day(spec: NetworkSpec, day: MarketDay, allocation: Allocation) -> FleetDay:
-    """The day's homes running ``allocation``, and the network's flow."""
-    homes = day.joint if allocation == "joint" else day.replanned
-    profiles = [
-        HomeProfile(
-            home_id=home.home_id,
-            grid_import_kw=list(home.schedule.grid_import_kw),
-        )
-        for home in homes
-    ]
-    return FleetDay(homes=homes, nodes=Network(spec=spec).evaluate(profiles))
-
-
-def _overload(
-    spec: NetworkSpec, days: list[MarketDay], allocation: Allocation
-) -> ReplicationOverload:
-    """Milestone-4 overload metrics with each home running ``allocation``."""
-    reports: list[DayOverload] = [
-        day_overload(day.day, _fleet_day(spec, day, allocation).nodes) for day in days
-    ]
-    return summarise_replication(reports)
 
 
 def _worst(items: list[EquilibriumDiagnostics]) -> EquilibriumDiagnostics:

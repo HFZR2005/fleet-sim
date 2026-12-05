@@ -234,10 +234,10 @@ class MarketLevelResult(BaseModel):
     """One (price model, ρ, M, local penetration) point of a market run.
 
     ``market`` holds the market measures (``docs/formulation.md``, Market
-    measures). ``joint_overload`` and ``replanned_overload`` are the
-    milestone-4 overload metrics under each allocation of b*. Each
-    ``*_change`` is the paired difference from M = 0 on the same fleets,
-    topology and days: in the loop minus historical prices.
+    measures). ``overload`` holds the transformer overload metrics under
+    each allocation of b*, keyed by the allocation's name. Each ``*_change``
+    is the paired difference from M = 0 on the same fleets, topology and
+    days: in the loop minus historical prices.
     ``net_power_per_battery_home_kw`` is the mean over replications of the
     net power per battery home in each slot. ``diagnostics`` is the worst of
     each diagnostic over every replication and day: the largest error and
@@ -251,11 +251,9 @@ class MarketLevelResult(BaseModel):
     national_batteries: float
     penetration: float
     market: list[MetricEstimate]
-    joint_overload: list[MetricEstimate]
-    replanned_overload: list[MetricEstimate]
+    overload: dict[str, list[MetricEstimate]]
     market_change: list[PairedDifference]
-    joint_overload_change: list[PairedDifference]
-    replanned_overload_change: list[PairedDifference]
+    overload_change: dict[str, list[PairedDifference]]
     net_power_per_battery_home_kw: list[float]
     diagnostics: EquilibriumDiagnostics
 

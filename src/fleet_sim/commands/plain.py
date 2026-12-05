@@ -61,7 +61,7 @@ def run_plain_scenario(
     metadata = run_metadata(scenario)
     n_days = (scenario.end - scenario.start).days + 1
     progress.task("Frames", n_days)
-    _days, _fallbacks, frames = collect_days(
+    _days, frames = collect_days(
         scenario,
         pool=pool,
         price_source=price_source,
@@ -144,7 +144,7 @@ def _save_diversity(
             mode="diverse",
             progress=progress,
             label="diverse",
-        )[2]
+        )[1]
     )
     identical = _import_kw(
         collect_days(
@@ -156,7 +156,7 @@ def _save_diversity(
             mode="identical",
             progress=progress,
             label="identical",
-        )[2]
+        )[1]
     )
     difference = find_metric(experiment.diversity, "peak_demand_kw").interval
     save_figure(

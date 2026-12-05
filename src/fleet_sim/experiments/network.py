@@ -11,6 +11,7 @@ from datetime import date
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
+from fleet_sim.experiments.pipeline import draw_fleet, fleet_on_day, simulate_days
 from fleet_sim.experiments.report import (
     estimates,
     paired_differences,
@@ -19,9 +20,8 @@ from fleet_sim.experiments.report import (
     t_interval,
 )
 from fleet_sim.fleet.frames import frames_for_day
-from fleet_sim.fleet.generate import generate_fleet, mean_fleet, with_demand
 from fleet_sim.models.frames import Frame
-from fleet_sim.models.network import HomeProfile, NetworkSpec, ReplicationOverload
+from fleet_sim.models.network import NetworkSpec, ReplicationOverload
 from fleet_sim.models.prices import civil_days
 from fleet_sim.models.results import (
     NetworkExperiment,
@@ -35,10 +35,10 @@ from fleet_sim.network.overload import (
     day_overload,
     summarise_replication,
 )
-from fleet_sim.network.topology import assign_transformers, build_topology
+from fleet_sim.network.topology import build_topology
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.random_streams import RandomStreams
-from fleet_sim.scheduling.independent import solve_fleet
+from fleet_sim.scheduling.independent import INDEPENDENT, IndependentScheduler
 
 _CROSSING_METRIC = "transformers_overloaded_share"
 
@@ -142,41 +142,37 @@ def _replication(
     The frames are empty unless ``keep_frames`` asks for them.
     """
     assert scenario.network is not None
-    generated = generate_fleet(
+    base = draw_fleet(
+        scenario,
         pool,
-        scenario.start,
-        scenario.n_homes,
         seed,
         penetration,
-        region=scenario.region,
-        distribution=scenario.battery,
-        transformer_map=spec.home_transformer,
+        spec=spec,
         rho=scenario.network.rho_levels()[0],
     )
-    base = assign_transformers(generated.fleet, spec)
-    day_reports = []
-    frames: list[Frame] = []
-    for day in dates:
-        progress.detail(f"{label}, {day.isoformat()}")
-        prices = price_source.load(day, scenario.region)
-        fleet = with_demand(base, pool, day).fleet
-        if scenario.mode == "identical":
-            fleet = assign_transformers(mean_fleet(fleet), spec)
-        solved = solve_fleet(fleet, prices, None)
-        profiles = [
-            HomeProfile(
-                home_id=home.home_id,
-                grid_import_kw=list(home.schedule.grid_import_kw),
-            )
-            for home in solved.homes
+    days = simulate_days(
+        dates,
+        fleet_on=lambda day: fleet_on_day(
+            base, pool, day, mode=scenario.mode, spec=spec
+        ),
+        scheduler=IndependentScheduler(price_source, scenario.region),
+        network=Network(spec=spec),
+        progress=progress,
+        label=label,
+    )
+    summary = summarise_replication(
+        [day_overload(day.day, day.allocations[INDEPENDENT].nodes) for day in days]
+    )
+    frames = (
+        [
+            frame
+            for day in days
+            for frame in frames_for_day(day.prices, day.allocations[INDEPENDENT])
         ]
-        nodes = Network(spec=spec).evaluate(profiles)
-        day_reports.append(day_overload(day, nodes))
-        if keep_frames:
-            solved = solved.model_copy(update={"nodes": nodes})
-            frames.extend(frames_for_day(prices, solved))
-        progress.advance()
-    return summarise_replication(day_reports), frames
+        if keep_frames
+        else []
+    )
+    return summary, frames
 
 
 def overload_crossing(
