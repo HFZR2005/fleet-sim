@@ -6,7 +6,11 @@ from rich.console import Console, Group
 from rich.table import Table
 from rich.text import Text
 
-from fleet_sim.models.market import MARKET_METRICS, MarketMetrics
+from fleet_sim.models.market import (
+    MARKET_METRICS,
+    EquilibriumDiagnostics,
+    MarketMetrics,
+)
 from fleet_sim.models.network import ReplicationOverload
 from fleet_sim.models.results import (
     ConfidenceInterval,
@@ -113,16 +117,8 @@ def _market_blocks(sweep: MarketSweep, *, stubbed: bool) -> list[Table | Text]:
         overload.add_column("Change", justify="right")
     diagnostics = Table(title=f"{prefix}Diagnostics (worst over replications, days)")
     _point_columns(diagnostics)
-    for heading in (
-        "Linearisation error (p/kWh)",
-        "(MODE) breaks",
-        "Largest re-plan saving (p)",
-        "Total re-plan saving (p)",
-        "Tolerance",
-        "Re-planned load difference (GW)",
-        "Out-of-range slots",
-    ):
-        diagnostics.add_column(heading, justify="right")
+    for name in EquilibriumDiagnostics.model_fields:
+        diagnostics.add_column(_label(name), justify="right")
 
     for level in sweep.levels:
         point = (
@@ -241,8 +237,13 @@ def _bounds(interval: ConfidenceInterval) -> tuple[str, str, str]:
 
 
 def _label(metric: str) -> str:
-    """The title on the metric's field, or its name if it has none."""
-    for model in (FleetMetrics, ReplicationOverload, MarketMetrics):
+    """The title on the measure's field, or its name if it has none."""
+    for model in (
+        FleetMetrics,
+        ReplicationOverload,
+        MarketMetrics,
+        EquilibriumDiagnostics,
+    ):
         field = model.model_fields.get(metric)
         if field is not None and field.title is not None:
             return field.title

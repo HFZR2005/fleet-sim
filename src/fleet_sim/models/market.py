@@ -122,13 +122,13 @@ class EquilibriumDiagnostics(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    linearisation_error_p_per_kwh: float
-    mode_break_slots: int
-    max_replan_saving_p: float
-    total_replan_saving_p: float
-    exceeds_tolerance: bool
-    replanned_load_difference_gw: float
-    out_of_range_slots: int
+    linearisation_error_p_per_kwh: float = Field(title="Linearisation error (p/kWh)")
+    mode_break_slots: int = Field(title="(MODE) breaks")
+    max_replan_saving_p: float = Field(title="Largest re-plan saving (p)")
+    total_replan_saving_p: float = Field(title="Total re-plan saving (p)")
+    exceeds_tolerance: bool = Field(title="Tolerance")
+    replanned_load_difference_gw: float = Field(title="Re-planned load difference (GW)")
+    out_of_range_slots: int = Field(title="Out-of-range slots")
 
 
 class MarketDay(BaseModel):
