@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable
 from io import StringIO
 from pathlib import Path
+from urllib.error import URLError
 
 from rich.console import Console
 from rich.table import Table
@@ -97,6 +98,31 @@ def test_clock_change_day_is_rejected_without_a_request(
 
     assert result.exit_code == 1
     assert "clock-change" in result.stderr
+
+
+def test_a_failed_download_is_an_error_not_a_crash(
+    tmp_path: Path, cli: Callable[..., Result]
+) -> None:
+    def opener(url: str) -> bytes:
+        raise URLError("no route to host")
+
+    result = cli(
+        [
+            "run-home",
+            "--date",
+            "2024-06-15",
+            "--region",
+            "C",
+            "--config",
+            str(HOME),
+            "--cache-dir",
+            str(tmp_path / "cache"),
+        ],
+        opener=opener,
+    )
+
+    assert result.exit_code == 1
+    assert "no route to host" in result.stderr
 
 
 def test_missing_config_is_an_error(tmp_path: Path, cli: Callable[..., Result]) -> None:

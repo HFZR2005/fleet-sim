@@ -283,7 +283,7 @@ def _named[T: MetricEstimate | PairedDifference](rows: list[T], metric: str) -> 
     for row in rows:
         if row.metric == metric:
             return row
-    raise ValueError(f"saved results have no {metric}")
+    raise KeyError(f"saved results have no {metric}")
 
 
 def _import_kw(frames: list[Frame]) -> list[float]:
@@ -294,4 +294,4 @@ def _root_flow(frame: Frame) -> float:
     for node in frame.nodes:
         if node.node_id == ROOT_NODE_ID:
             return node.flow_kw
-    raise ValueError(f"frame at {frame.slot_start.isoformat()} has no root node")
+    raise KeyError(f"frame at {frame.slot_start.isoformat()} has no root node")

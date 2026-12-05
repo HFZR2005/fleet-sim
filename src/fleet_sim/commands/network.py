@@ -356,4 +356,4 @@ def _metric_band(
     for item in metrics:
         if item.metric == name:
             return (item.interval.mean, item.interval.low, item.interval.high)
-    raise ValueError(f"no metric named {name}")
+    raise KeyError(f"no metric named {name}")

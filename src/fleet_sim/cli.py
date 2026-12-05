@@ -5,6 +5,8 @@ opener. The installed command leaves it unset and fetches from Octopus;
 tests set it with ``CliRunner().invoke(app, args, obj=opener)``.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
@@ -13,7 +15,6 @@ import typer
 
 from fleet_sim.commands import run_fleet, run_home, run_saved_scenario
 from fleet_sim.data import AgilePriceSource
-from fleet_sim.models.prices import ClockChangeDayError
 from fleet_sim.render import show_run_fleet, show_run_home, show_run_scenario
 from fleet_sim.render.progress import ConsoleProgress
 
@@ -23,6 +24,21 @@ app = typer.Typer(
     no_args_is_help=True,
     pretty_exceptions_enable=False,
 )
+
+
+@contextmanager
+def _user_errors() -> Iterator[None]:
+    """Show an error the user can act on as one line, and exit with code 1.
+
+    ``ValueError`` covers bad input and bad data, ``ConfigFileError``
+    included; ``OSError`` covers missing files and failed downloads. Any
+    other exception is a bug and keeps its traceback.
+    """
+    try:
+        yield
+    except (ValueError, OSError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
 
 
 def _parse_date(value: str) -> date:
@@ -60,7 +76,7 @@ def run_home_command(
     cache_dir: _AgileCacheDir = None,
 ) -> None:
     """Fetch one day of Agile prices and schedule one home."""
-    try:
+    with _user_errors():
         report, n = run_home(
             day,
             region,
@@ -71,9 +87,6 @@ def run_home_command(
                 opener=ctx.obj,
             ),
         )
-    except (ClockChangeDayError, FileNotFoundError, ValueError) as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(code=1) from exc
     show_run_home(report, n, output)
 
 
@@ -95,26 +108,22 @@ def run_fleet_command(
     cache_dir: _AgileCacheDir = None,
 ) -> None:
     """Run identical homes over a date range and save the herding figures."""
-    try:
-        with ConsoleProgress() as progress:
-            report, herding_day = run_fleet(
-                n_homes=n_homes,
-                start=start,
-                end=end,
-                region=region,
-                config_path=config,
-                frames_path=frames,
-                herding_output=herding,
-                peaks_output=peaks,
-                price_source=AgilePriceSource(
-                    cache_dir=cache_dir,
-                    opener=ctx.obj,
-                ),
-                progress=progress,
-            )
-    except (ClockChangeDayError, FileNotFoundError, ValueError) as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(code=1) from exc
+    with _user_errors(), ConsoleProgress() as progress:
+        report, herding_day = run_fleet(
+            n_homes=n_homes,
+            start=start,
+            end=end,
+            region=region,
+            config_path=config,
+            frames_path=frames,
+            herding_output=herding,
+            peaks_output=peaks,
+            price_source=AgilePriceSource(
+                cache_dir=cache_dir,
+                opener=ctx.obj,
+            ),
+            progress=progress,
+        )
     show_run_fleet(
         report,
         n_homes=n_homes,
@@ -156,19 +165,15 @@ def run_scenario_command(
     ] = False,
 ) -> None:
     """Run a scenario for its replications and save frames and figures."""
-    try:
-        with ConsoleProgress() as progress:
-            result = run_saved_scenario(
-                scenario,
-                households_path=households,
-                output_dir=output,
-                price_source=AgilePriceSource(cache_dir=cache_dir, opener=ctx.obj),
-                max_households=max_households,
-                price_cache_dir=cache_dir,
-                progress=progress,
-                release=release,
-            )
-    except (ClockChangeDayError, FileNotFoundError, ValueError) as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(code=1) from exc
+    with _user_errors(), ConsoleProgress() as progress:
+        result = run_saved_scenario(
+            scenario,
+            households_path=households,
+            output_dir=output,
+            price_source=AgilePriceSource(cache_dir=cache_dir, opener=ctx.obj),
+            max_households=max_households,
+            price_cache_dir=cache_dir,
+            progress=progress,
+            release=release,
+        )
     show_run_scenario(result)
