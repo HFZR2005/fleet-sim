@@ -1,7 +1,7 @@
 """One day's price inputs for the fleet in the loop, and the price of load.
 
 ``day_price_inputs`` reads R, k and π for every slot of one UK day with the
-milestone 4.5 loaders. ``DayPriceInputs.prices`` is (PRICE): the Agile rate
+same loaders the price curves were fitted from. ``DayPriceInputs.prices`` is (PRICE): the Agile rate
 in each slot when the fleet adds b GW.
 
 See ``docs/formulation.md``, Anchoring and Fleet in the loop.

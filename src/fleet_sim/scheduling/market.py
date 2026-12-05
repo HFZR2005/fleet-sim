@@ -367,7 +367,7 @@ def _historical_day(
     battery_home_ids: list[str],
     settings: MarketSettings,
 ) -> MarketDay:
-    """b = 0: every home solved at the historical rates, as in milestone 4."""
+    """b = 0: every home solved alone at the historical rates."""
     added_load_gw = [0.0] * SLOTS_PER_DAY
     homes = solve_fleet(fleet, historical, None).homes
     return MarketDay(

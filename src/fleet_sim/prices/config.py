@@ -101,8 +101,8 @@ class EvaluationConfig(BaseModel):
 class ChosenConfig(BaseModel):
     """``[chosen]`` section: filled after the compare run.
 
-    Each name is ``target/family``.  ``main`` is the model later
-    milestones use; ``robustness`` lists the models their results are
+    Each name is ``target/family``.  ``main`` is the model market
+    runs use; ``robustness`` lists the models their results are
     checked against.
     """
 

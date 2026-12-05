@@ -3,7 +3,7 @@
 ``scripts/fit_price_curves.py finalise`` writes one ``PriceParameters``
 to ``calibration/price_curves.json``: each chosen model's target, family
 and fitted parameters, its result on the final-test year, and where the
-numbers came from.  Later milestones read a model back with
+numbers came from.  Market runs read a model back with
 ``load_price_model`` instead of refitting.
 
 A pooled target has one curve.  A per-year target has one curve for each

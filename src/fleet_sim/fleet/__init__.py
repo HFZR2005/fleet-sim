@@ -1,3 +1,11 @@
+"""Drawing a fleet, and measuring one fleet-day.
+
+``generate.py`` draws homes, households and batteries from a seed;
+``homes.py`` copies one home. ``metrics.py`` measures a solved day's peaks
+and savings, and ``frames.py`` turns it into frames for the viewer. Nothing
+here schedules a battery: that is ``scheduling``.
+"""
+
 from fleet_sim.fleet.generate import generate_fleet, with_demand
 from fleet_sim.fleet.homes import identical_homes
 from fleet_sim.fleet.metrics import fleet_metrics

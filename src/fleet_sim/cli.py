@@ -20,7 +20,11 @@ from fleet_sim.render.progress import ConsoleProgress
 
 app = typer.Typer(
     name="fleet-sim",
-    help="Schedule home batteries against half-hourly electricity prices.",
+    help=(
+        "Schedule home batteries against half-hourly electricity prices. "
+        "run-scenario is the tool; run-home and run-fleet are the first two "
+        "steps of the walkthrough in the README."
+    ),
     no_args_is_help=True,
     pretty_exceptions_enable=False,
 )
@@ -75,7 +79,7 @@ def run_home_command(
     ),
     cache_dir: _AgileCacheDir = None,
 ) -> None:
-    """Fetch one day of Agile prices and schedule one home."""
+    """Walkthrough step 1: fetch one day of Agile prices and schedule one home."""
     with _user_errors():
         run = run_home(
             day,
@@ -107,7 +111,7 @@ def run_fleet_command(
     ] = Path("figures/peaks"),
     cache_dir: _AgileCacheDir = None,
 ) -> None:
-    """Run identical homes over a date range and save the herding figures."""
+    """Walkthrough step 2: identical homes over a date range, and the herding figures."""
     with _user_errors(), ConsoleProgress() as progress:
         run = run_fleet(
             n_homes=n_homes,
@@ -162,7 +166,7 @@ def run_scenario_command(
         typer.Option("--release", help="Refuse to finish while a stub is active"),
     ] = False,
 ) -> None:
-    """Run a scenario for its replications and save frames and figures."""
+    """Run a scenario file for its replications and save frames and figures."""
     with _user_errors(), ConsoleProgress() as progress:
         result = run_saved_scenario(
             scenario,

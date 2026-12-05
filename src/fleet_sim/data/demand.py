@@ -1,7 +1,7 @@
 """Household demand for one civil day.
 
 ``DemandProfile`` is the interface. ``FixedDemandProfile`` wraps the kW list
-milestone 1 stored in the home config. ``ElexonProfileClass1`` is Elexon's
+in the home config. ``ElexonProfileClass1`` is Elexon's
 published domestic unrestricted shape.
 """
 

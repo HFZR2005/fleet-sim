@@ -42,45 +42,33 @@ The codebase may contain stubs: functions that return placeholder data while the
 ## Codebase map
 
 ```
-src/fleet_sim/
-  models/          Pydantic boundary types (BatterySpec, Schedule, PriceSeries, Scenario, …).
-                   All use ConfigDict(extra="forbid", frozen=True). Units in field names.
-                   Shared bounded field types (Fraction, Count, DayValues, …) and
-                   SLOTS_PER_DAY live in constraints.py.
-  data/            Fetch and cache external data, nothing more. PriceSource protocol
-                   (source.py), DemandProfile protocol (demand.py), Agile prices
-                   (agile.py, agile_history.py) and the tariff's definition
-                   (agile_formula.py), household demand (households.py), and the
-                   national series the price curves are fitted to.
-  prices/          Price curves: wholesale prices from Agile, fuel cost, residual load,
-                   calibration (fit, compare, finalise; driven by
-                   scripts/fit_price_curves.py), and the price response a fleet sees
-                   (price_inputs.py).
-  fleet/           Drawing a fleet (generate.py, homes.py), measuring a fleet-day
-                   (metrics.py), frames for the viewer (frames.py).
-  optimise/        One home's LP/MILP (home.py) and the rule-based baseline (rule.py).
-  scheduling/      Ways to schedule a fleet-day: each home alone (independent.py), the
-                   market equilibrium (market.py). Coordination (milestone 5) goes here.
-  network/         Transformer trees (topology.py), flow through them (flow.py),
-                   overload metrics (overload.py).
-  commands/        One module per CLI command. Thin orchestrators that load config,
-                   call domain logic, and return a result for the render layer.
-                   run_scenario.py hands a scenario to plain.py, network.py or
-                   market.py by its sections; outputs.py writes the metadata
-                   every scenario run saves.
-  experiments/     Scenario loading and the one-pass solve (scenario.py), replications
-                   and t-intervals (report.py), penetration sweep (sweep.py), and
-                   the [network] and [market] experiments (network.py, market.py).
-  render/          Rich console output for each command.
-  viz/             Matplotlib figures. apply_style() and style_axes() from style.py,
-                   save_figure(fig, stem) from save.py writes SVG + PNG.
-  cli.py           Typer app. Wires commands, turns user errors into exit code 1,
-                   exposes --release.
-  config_file.py   load_toml_model(): reads any TOML config into its Pydantic model,
-                   raising ConfigFileError that names the file.
-  progress.py      RunProgress protocol; library code reports progress through it.
+src/fleet_sim/       Each package's __init__.py says its job. Listed bottom-up; each
+                     uses only those above it (prices/ calibration is the exception).
+  models/            Pydantic types shared by every package (Scenario, Schedule,
+                     ScheduledDay, results, ...). extra="forbid", frozen=True, units in
+                     names. Bounded field types and SLOTS_PER_DAY in constraints.py.
+  data/              Fetch and cache external data only. PriceSource protocol
+                     (source.py), Agile prices, household demand, national series.
+  optimise/          One home's LP/MILP (home.py) and the rule baseline (rule.py).
+  network/           Transformer trees (topology.py), flow (flow.py), overload.
+  fleet/             Drawing a fleet (generate.py), measuring a fleet-day (metrics.py),
+                     frames for the viewer (frames.py).
+  prices/            Price curves: calibration (scripts/fit_price_curves.py) and the
+                     price response the market uses (price_inputs.py).
+  scheduling/        Scheduler protocol (scheduler.py); each home alone
+                     (independent.py); the market equilibrium (market.py).
+  experiments/       The shared day loop (pipeline.py) and the experiments on it:
+                     report.py, sweep.py, network.py, market.py, date_range.py.
+                     Scenario loading in scenario.py.
+  commands/          One module per CLI command: load, run, write files and figures.
+                     run_scenario.py dispatches to plain.py, network.py, market.py.
+  render/            Rich console output for each command.
+  viz/               Matplotlib figures; apply_style/style_axes, save_figure.
+  cli.py             Typer app. Wires commands, turns user errors into exit code 1.
+  config_file.py     load_toml_model(): any TOML config into its Pydantic model.
+  progress.py        RunProgress protocol and NO_PROGRESS.
   random_streams.py  Named, independent NumPy generators from one master seed.
-  stubs.py         @stub("reason") decorator. Tracks which stubs ran per invocation.
+  stubs.py           @stub("reason") decorator. Tracks which stubs ran per invocation.
 ```
 
 ## Canonical examples
@@ -89,10 +77,13 @@ When exploring how the codebase does something, start with these files rather th
 
 - **Pydantic model**: `models/home.py` — constrained field types, a cross-field validator, unit-named fields, frozen config
 - **Protocol**: `data/source.py` (`PriceSource`) — structural subtyping, no base class
+- **Scheduler**: `scheduling/scheduler.py` (`Scheduler`), implemented by `scheduling/independent.py`; a new way to schedule is a new class there
+- **Day loop**: `experiments/pipeline.py` (`simulate_days`); experiments call it rather than writing their own loop
 - **TOML loading**: `config_file.py` (`load_toml_model`), called by `experiments/scenario.py`'s `load_scenario`
 - **CLI command**: `commands/run_home.py` → wired in `cli.py`
 - **Test with fixtures**: `tests/test_agile.py` — fixture files, opener injection, no network
 - **Stub tracking**: `commands/network.py` — `begin_stub_run`, `active_stubs`, `require_no_stubs`
+- **Overview for people**: `docs/pipeline.md` — how the parts fit and where each extension goes
 - **Figures**: `viz/network.py` — `apply_style`, `style_axes`, `save_figure`
 
 ## Code conventions

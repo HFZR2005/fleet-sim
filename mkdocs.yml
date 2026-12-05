@@ -54,7 +54,7 @@ nav:
   - Getting started: getting-started.md
   - Background:
     - UK energy context: background.md
-    - Pipeline overview: pipeline.md
+    - How it fits together: pipeline.md
   - Reference:
     - Formulation: formulation.md
     - Architecture: architecture.md

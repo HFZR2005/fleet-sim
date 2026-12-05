@@ -1,3 +1,9 @@
+"""Matplotlib figures, saved as SVG and PNG.
+
+``style.py`` holds the shared look and ``save.py`` writes both formats.
+Figures draw from result models or from the files a run saved.
+"""
+
 from fleet_sim.viz.day import plot_day
 from fleet_sim.viz.herding import plot_daily_peaks, plot_herding
 from fleet_sim.viz.network import (
