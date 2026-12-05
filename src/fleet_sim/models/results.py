@@ -6,10 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from fleet_sim.models.demand import DemandFallback
 from fleet_sim.models.fleet import FleetDay
 from fleet_sim.models.market import EquilibriumDiagnostics
-from fleet_sim.models.scenario import RunMetadata
 
 ComparisonName = Literal[
     "with_batteries",
@@ -97,16 +95,6 @@ class ComparisonReport(BaseModel):
     rule_cost_pence: float
     optimiser_cost_pence: float
     rule_savings_share: float
-
-
-class ScenarioResult(BaseModel):
-    """The master-seed pass, and the trial days that had to fall back."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    metadata: RunMetadata
-    days: list[DayMetrics]
-    fallbacks: list[DemandFallback]
 
 
 class ConfidenceInterval(BaseModel):

@@ -31,11 +31,6 @@ def settlement_periods_utc(day: date) -> list[datetime]:
     return [utc_start + timedelta(minutes=30 * i) for i in range(n)]
 
 
-def expected_periods(day: date) -> int:
-    """Return the number of settlement periods for *day* (46, 48, or 50)."""
-    return len(settlement_periods_utc(day))
-
-
 def period_to_utc(day: date, period: int) -> datetime:
     """Convert a settlement date and 1-based period to a UTC timestamp."""
     stamps = settlement_periods_utc(day)

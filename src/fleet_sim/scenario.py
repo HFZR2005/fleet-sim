@@ -1,73 +1,31 @@
-"""Load a scenario file and run it once from its master seed.
+"""Load a scenario file, and solve one fleet over its date range.
 
-Repeating that run is ``fleet_sim.experiments``. Walking a list of
-penetrations is a later issue. This module is the one pass over the date range.
+``collect_days`` is that one pass. The experiments in ``fleet_sim.experiments``
+and the ``run-scenario`` command repeat it across seeds and penetrations.
 """
 
-import json
 import subprocess
 from datetime import date, timedelta
-from importlib.metadata import version
 from pathlib import Path
-
-from pydantic import BaseModel
 
 from fleet_sim.config_file import load_toml_model
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
-from fleet_sim.fleet.frames import frames_for_day, write_frames
+from fleet_sim.fleet.frames import frames_for_day
 from fleet_sim.fleet.generate import generate_fleet, mean_fleet, with_demand
 from fleet_sim.fleet.metrics import fleet_metrics
 from fleet_sim.fleet.solve import solve_fleet
 from fleet_sim.models.demand import DemandFallback
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.prices import london_day_bounds_utc
-from fleet_sim.models.results import DayMetrics, ScenarioResult
-from fleet_sim.models.scenario import RunMetadata, Scenario
+from fleet_sim.models.results import DayMetrics
+from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import RunProgress
-
-_PACKAGE = "fleet-sim"
 
 
 def load_scenario(path: Path) -> Scenario:
     """Read a scenario TOML file."""
     return load_toml_model(path, Scenario, "scenario")
-
-
-def run_scenario(
-    scenario: Scenario,
-    *,
-    pool: HouseholdDemandPool,
-    price_source: PriceSource,
-    output_dir: Path,
-) -> ScenarioResult:
-    """Solve ``scenario`` once and write metadata, frames, and metrics.
-
-    The fleet is drawn from ``scenario.seed``. Each day reloads demand for
-    the households assigned on that draw. Identical mode then copies the
-    mean of that day's homes. A scenario that names several penetrations
-    is not run here.
-    """
-    days, fallbacks, frames = collect_days(
-        scenario,
-        pool=pool,
-        price_source=price_source,
-        seed=scenario.seed,
-        penetration=_one_penetration(scenario),
-        mode=scenario.mode,
-    )
-    metadata = RunMetadata(
-        scenario=scenario,
-        seed=scenario.seed,
-        package_version=version(_PACKAGE),
-        git_commit=git_commit(),
-    )
-    result = ScenarioResult(metadata=metadata, days=days, fallbacks=fallbacks)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    _write_model(output_dir / "metadata.json", metadata)
-    _write_model(output_dir / "metrics.json", result)
-    write_frames(output_dir / "frames.json", frames, metadata=metadata)
-    return result
 
 
 def collect_days(
@@ -128,21 +86,6 @@ def _unit(label: str, day: str) -> str:
     return day
 
 
-def _one_penetration(scenario: Scenario) -> float:
-    levels = scenario.penetration_levels()
-    if len(levels) != 1:
-        raise ValueError(
-            "this run takes one penetration; "
-            f"a sweep over {len(levels)} values is a later step"
-        )
-    return levels[0]
-
-
-def read_metadata(path: Path) -> RunMetadata:
-    """Read a ``metadata.json`` written by :func:`run_scenario`."""
-    return RunMetadata.model_validate(json.loads(path.read_text(encoding="utf-8")))
-
-
 def git_commit() -> str:
     """The current commit, or ``unknown`` when git cannot say."""
     try:
@@ -163,10 +106,3 @@ def _days(start: date, end: date) -> list[date]:
         days.append(day)
         day += timedelta(days=1)
     return days
-
-
-def _write_model(path: Path, model: BaseModel) -> None:
-    path.write_text(
-        json.dumps(model.model_dump(mode="json"), indent=2) + "\n",
-        encoding="utf-8",
-    )

@@ -2,9 +2,14 @@
 
 import json
 from collections.abc import Callable
+from importlib.metadata import version
 from pathlib import Path
 
 from typer.testing import Result
+
+from fleet_sim.fleet.frames import read_frames
+from fleet_sim.models.scenario import RunMetadata
+from fleet_sim.scenario import git_commit, load_scenario
 
 _ROOT = Path(__file__).parents[1]
 _PRICES = _ROOT / "tests" / "fixtures" / "agile_import_c_2024-06-15.json"
@@ -72,6 +77,31 @@ def test_one_replication_is_rejected(
 
     assert result.exit_code == 1
     assert "at least 2" in result.stderr
+
+
+def test_a_saved_run_is_enough_to_repeat_it(
+    tmp_path: Path, cli: Callable[..., Result]
+) -> None:
+    scenario = _write_scenario(tmp_path, "0.0", replications=2)
+    first, second = tmp_path / "first", tmp_path / "second"
+
+    for output in (first, second):
+        result = cli(
+            _argv(scenario, output, tmp_path / "cache"),
+            opener=lambda _url: _PRICES.read_bytes(),
+        )
+        assert result.exit_code == 0
+
+    metadata = RunMetadata.model_validate_json(
+        (first / "metadata.json").read_text(encoding="utf-8")
+    )
+    assert metadata.scenario == load_scenario(scenario)
+    assert metadata.package_version == version("fleet-sim")
+    assert metadata.git_commit == git_commit()
+    assert read_frames(first / "frames.json").metadata == metadata
+    assert (first / "metrics.json").read_text(encoding="utf-8") == (
+        second / "metrics.json"
+    ).read_text(encoding="utf-8")
 
 
 def _argv(scenario: Path, output: Path, cache: Path) -> list[str]:

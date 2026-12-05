@@ -2,14 +2,12 @@
 
 import tomllib
 from datetime import date, timedelta
-from importlib.metadata import version
 from pathlib import Path
 
 import pytest
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import FixturePriceSource
-from fleet_sim.fleet.frames import read_frames
 from fleet_sim.fleet.generate import generate_fleet
 from fleet_sim.models.market import MarketSettings
 from fleet_sim.models.prices import PriceSeries, london_day_bounds_utc
@@ -18,7 +16,7 @@ from fleet_sim.models.scenario import (
     BatteryProductSpec,
     Scenario,
 )
-from fleet_sim.scenario import git_commit, load_scenario, read_metadata, run_scenario
+from fleet_sim.scenario import load_scenario
 
 _ROOT = Path(__file__).parents[1]
 _FIXTURE = _ROOT / "tests" / "fixtures" / "lcl_household_days.csv"
@@ -166,38 +164,3 @@ def test_the_drawn_battery_comes_from_the_scenario_distribution() -> None:
         assert home.battery.capacity_kwh == 5.0
         assert home.battery.max_charge_kw == 3.6
         assert home.battery.max_discharge_kw == 3.6
-
-
-def test_rerunning_a_saved_scenario_reproduces_its_metrics(tmp_path: Path) -> None:
-    path = tmp_path / "scenario.toml"
-    path.write_text(_scenario_text(), encoding="utf-8")
-    scenario = load_scenario(path)
-    pool = HouseholdDemandPool.read(_FIXTURE)
-    prices = _prices()
-    first_dir = tmp_path / "first"
-    second_dir = tmp_path / "second"
-
-    first = run_scenario(scenario, pool=pool, price_source=prices, output_dir=first_dir)
-    saved = read_metadata(first_dir / "metadata.json")
-    second = run_scenario(
-        saved.scenario, pool=pool, price_source=prices, output_dir=second_dir
-    )
-    frames = read_frames(first_dir / "frames.json")
-
-    assert saved.seed == scenario.seed
-    assert saved.package_version == version("fleet-sim")
-    assert saved.git_commit == git_commit()
-    assert frames.metadata == saved
-    assert [day.metrics for day in second.days] == [day.metrics for day in first.days]
-
-
-def test_a_penetration_sweep_is_not_run_here(tmp_path: Path) -> None:
-    sweep = load_scenario(_ROOT / "scenarios" / "penetration-sweep.toml")
-
-    with pytest.raises(ValueError, match="later step"):
-        run_scenario(
-            sweep,
-            pool=HouseholdDemandPool.read(_FIXTURE),
-            price_source=_prices(),
-            output_dir=tmp_path / "sweep",
-        )

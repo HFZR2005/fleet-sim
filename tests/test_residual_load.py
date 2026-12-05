@@ -17,7 +17,6 @@ from fleet_sim.data.elexon_generation import load_elexon_wind
 from fleet_sim.data.neso_demand import load_neso_demand
 from fleet_sim.data.residual_load import load_residual_load
 from fleet_sim.data.settlement import (
-    expected_periods,
     period_to_utc,
     settlement_periods_utc,
 )
@@ -65,7 +64,7 @@ def test_settlement_periods_cover_the_local_day(
     day: date, periods: int, first_utc: datetime
 ) -> None:
     stamps = settlement_periods_utc(day)
-    assert len(stamps) == expected_periods(day) == periods
+    assert len(stamps) == periods
     assert stamps[0] == period_to_utc(day, 1) == first_utc
     assert all(b - a == timedelta(minutes=30) for a, b in itertools.pairwise(stamps))
 
