@@ -44,6 +44,7 @@ def _scenario(
         "n_homes = 2\n"
         f"penetration = {penetration}\n"
         f'mode = "{mode}"\n'
+        'scheduling = "independent"\n'
         'region = "C"\n'
         f"start = {_DAY.isoformat()}\n"
         f"end = {_DAY.isoformat()}\n"

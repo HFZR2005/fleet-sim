@@ -41,6 +41,7 @@ def _scenario_text() -> str:
         "n_homes = 2\n"
         "penetration = 0.0\n"
         'mode = "diverse"\n'
+        'scheduling = "independent"\n'
         'region = "C"\n'
         f"start = {_DAY.isoformat()}\n"
         f"end = {_DAY.isoformat()}\n"
@@ -128,15 +129,20 @@ def test_a_market_section_rejects_a_bad_value(
     [
         ("market.toml", "network", None, "also needs a \\[network\\] section"),
         ("network.toml", "network", {"rho": [0.0, 0.8]}, "takes one rho"),
+        ("market.toml", "market", None, "needs a \\[market\\] section"),
+        ("market.toml", "scheduling", "independent", 'needs scheduling = "market"'),
     ],
 )
 def test_a_scenario_rejects_sections_that_do_not_fit(
-    example: str, section: str, change: dict[str, object] | None, message: str
+    example: str, section: str, change: dict[str, object] | str | None, message: str
 ) -> None:
     # Only a [market] scenario sweeps rho, and it needs a network to price.
+    # [market] is there exactly when the batteries are scheduled by the market.
     raw = tomllib.loads((_ROOT / "scenarios" / example).read_text(encoding="utf-8"))
     if change is None:
         del raw[section]
+    elif isinstance(change, str):
+        raw[section] = change
     else:
         raw[section] |= change
 

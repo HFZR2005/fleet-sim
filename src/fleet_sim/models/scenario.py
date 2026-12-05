@@ -31,6 +31,10 @@ from fleet_sim.models.network import NetworkSettings
 from fleet_sim.models.prices import require_gsp_region
 
 FleetMode = Literal["diverse", "identical"]
+Scheduling = Literal["independent", "market"]
+"""How a scenario's batteries are scheduled. ``independent``: each home
+alone at historical prices. ``market``: the price equilibrium of the fleet
+in the loop, set by the ``[market]`` section."""
 
 
 class BatteryProductSpec(BaseModel):
@@ -95,9 +99,12 @@ class BatteryDistribution(BaseModel):
 class Scenario(BaseModel):
     """The file that fixes one experiment.
 
-    ``penetration`` is one level, or a list of levels. A list is the
-    penetration sweep. ``seed`` is the master seed. ``replications`` is how
-    many times that experiment is repeated.
+    ``scheduling`` names how the batteries are scheduled; ``[market]``
+    supplies the market's settings and is there exactly when it is
+    ``market``. ``[network]`` adds transformers; without it every home sits
+    under one unconstrained root. ``penetration`` is one level, or a list of
+    levels. A list is the penetration sweep. ``seed`` is the master seed.
+    ``replications`` is how many times that experiment is repeated.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -105,6 +112,7 @@ class Scenario(BaseModel):
     n_homes: Count
     penetration: float | list[float]
     mode: FleetMode
+    scheduling: Scheduling
     region: str
     start: date
     end: date
@@ -142,6 +150,13 @@ class Scenario(BaseModel):
 
     @model_validator(mode="after")
     def the_sections_fit_together(self) -> Self:
+        if self.scheduling == "market" and self.market is None:
+            raise ValueError('scheduling = "market" needs a [market] section')
+        if self.scheduling != "market" and self.market is not None:
+            raise ValueError(
+                f'a [market] section needs scheduling = "market" '
+                f'(got "{self.scheduling}")'
+            )
         if self.market is not None and self.network is None:
             raise ValueError("a [market] scenario also needs a [network] section")
         if self.market is None and self.network is not None:

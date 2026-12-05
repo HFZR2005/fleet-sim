@@ -1,7 +1,7 @@
 """Run a scenario file: load it, check it, and hand it to its kind of run.
 
-A ``[market]`` section makes it a market run, a ``[network]`` section a
-network run, and neither a plain run.
+``scheduling = "market"`` makes it a market run. Otherwise a ``[network]``
+section makes it a network run, and without one it is a plain run.
 """
 
 from pathlib import Path
@@ -45,7 +45,7 @@ def run_saved_scenario(
     pool = HouseholdDemandPool.read(
         households_path, max_households=max_households, progress=progress
     )
-    if scenario.market is not None:
+    if scenario.scheduling == "market":
         return run_market_scenario(
             scenario,
             pool=pool,

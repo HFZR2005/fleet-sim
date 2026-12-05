@@ -137,6 +137,7 @@ def _write_scenario(
         "n_homes = 2\n"
         f"penetration = {penetration}\n"
         'mode = "diverse"\n'
+        'scheduling = "independent"\n'
         'region = "C"\n'
         f"start = {day}\n"
         f"end = {day}\n"

@@ -31,6 +31,7 @@ def test_a_two_level_sweep_reports_intervals_and_a_crossing(tmp_path: Path) -> N
         "n_homes = 2\n"
         "penetration = [0.0, 1.0]\n"
         'mode = "diverse"\n'
+        'scheduling = "independent"\n'
         'region = "C"\n'
         f"start = {_DAY.isoformat()}\n"
         f"end = {_DAY.isoformat()}\n"

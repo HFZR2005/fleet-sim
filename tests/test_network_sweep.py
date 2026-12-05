@@ -52,6 +52,7 @@ def _sweep_scenario(tmp_path: Path) -> Path:
         "n_homes = 2\n"
         "penetration = [0.0, 1.0]\n"
         'mode = "diverse"\n'
+        'scheduling = "independent"\n'
         'region = "C"\n'
         f"start = {_DAY.isoformat()}\n"
         f"end = {_DAY.isoformat()}\n"
@@ -212,6 +213,7 @@ def test_single_penetration_returns_no_crossing(tmp_path: Path) -> None:
         "n_homes = 2\n"
         "penetration = 0.0\n"
         'mode = "diverse"\n'
+        'scheduling = "independent"\n'
         'region = "C"\n'
         f"start = {_DAY.isoformat()}\n"
         f"end = {_DAY.isoformat()}\n"

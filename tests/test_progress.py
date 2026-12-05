@@ -132,6 +132,7 @@ def _scenario(directory: Path):
         "n_homes = 2\n"
         "penetration = 0.0\n"
         'mode = "diverse"\n'
+        'scheduling = "independent"\n'
         'region = "C"\n'
         f"start = {_DAY.isoformat()}\n"
         f"end = {_DAY.isoformat()}\n"
