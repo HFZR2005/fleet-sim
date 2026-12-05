@@ -71,3 +71,13 @@ def _argv(output: Path, cache: Path) -> list[str]:
         str(cache),
         "--release",
     ]
+
+
+def test_the_calibration_file_is_the_one_named_on_the_command_line(
+    tmp_path: Path, price_cache: Path, cli: Callable[..., Result]
+) -> None:
+    missing = tmp_path / "elsewhere.toml"
+    result = cli([*_argv(tmp_path / "out", price_cache), "--calibration", str(missing)])
+
+    assert result.exit_code == 1
+    assert f"calibration config not found: {missing}" in result.output

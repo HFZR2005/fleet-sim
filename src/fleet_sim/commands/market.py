@@ -69,8 +69,6 @@ from fleet_sim.viz.market import (
 )
 from fleet_sim.viz.save import save_figure
 
-_CALIBRATION = Path("calibration/price_curves.toml")
-
 Allocation = Literal["joint", "replanned"]
 _GROUPS = ("market", "joint", "replanned")
 _MARKET_METRICS = (
@@ -110,6 +108,7 @@ def run_market_scenario(
     *,
     pool: HouseholdDemandPool,
     output_dir: Path,
+    calibration_path: Path,
     cache_dir: Path | None = None,
     progress: RunProgress | None = None,
     release: bool = False,
@@ -117,8 +116,8 @@ def run_market_scenario(
     """Run ``scenario`` with its ``[market]`` and ``[network]`` sections.
 
     ``cache_dir`` holds the price-curve inputs (Agile rates, residual load,
-    fuel cost); by default it is the one ``calibration/price_curves.toml``
-    names, which also gives the fuel-cost settings.
+    fuel cost); by default it is the one ``calibration_path`` names, which
+    also gives the fuel-cost settings.
     """
     if scenario.market is None:
         raise ValueError("a market scenario needs a [market] section")
@@ -135,7 +134,7 @@ def run_market_scenario(
     models = settings.price_models()
     headline = (rhos[0], max(penetrations))
     dates = civil_days(scenario.start, scenario.end)
-    calibration = load_config(_CALIBRATION)
+    calibration = load_config(calibration_path)
     price_cache = Path(calibration.data.cache_dir) if cache_dir is None else cache_dir
     inputs = {
         name: [

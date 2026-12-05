@@ -39,6 +39,7 @@ def run_saved_scenario(
     households_path: Path,
     output_dir: Path,
     price_source: PriceSource,
+    calibration_path: Path,
     max_households: int = 100,
     price_cache_dir: Path | None = None,
     progress: RunProgress | None = None,
@@ -50,7 +51,8 @@ def run_saved_scenario(
     at the highest penetration, plus the penetration sweep. ``max_households``
     keeps the first households in the demand file. ``price_cache_dir`` is
     the price-curve input cache for a ``[market]`` scenario, which reads
-    its prices from there instead of ``price_source``.
+    its prices from there instead of ``price_source``. ``calibration_path``
+    is the price-curve calibration a ``[market]`` scenario reads.
     """
     scenario = load_scenario(scenario_path)
     _reject_clock_changes(scenario)
@@ -65,6 +67,7 @@ def run_saved_scenario(
             pool=pool,
             output_dir=output_dir,
             cache_dir=price_cache_dir,
+            calibration_path=calibration_path,
             progress=progress,
             release=release,
         )

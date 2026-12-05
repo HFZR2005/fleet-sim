@@ -146,11 +146,17 @@ def run_scenario_command(
         typer.Option(
             help=(
                 "Price cache directory (default: .cache/agile, or for a "
-                "[market] scenario the price-curve cache, .cache/prices)"
+                "\\[market] scenario the price-curve cache, .cache/prices)"
             ),
             show_default=False,
         ),
     ] = None,
+    calibration: Annotated[
+        Path,
+        typer.Option(
+            help="Price-curve calibration for a \\[market] scenario: its cache and fuel cost"
+        ),
+    ] = Path("calibration/price_curves.toml"),
     release: Annotated[
         bool,
         typer.Option("--release", help="Refuse to finish while a stub is active"),
@@ -165,6 +171,7 @@ def run_scenario_command(
             price_source=AgilePriceSource(cache_dir=cache_dir, opener=ctx.obj),
             max_households=max_households,
             price_cache_dir=cache_dir,
+            calibration_path=calibration,
             progress=progress,
             release=release,
         )
