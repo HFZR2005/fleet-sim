@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from fleet_sim.models.fleet import FleetDay
 from fleet_sim.models.frames import Frame
@@ -26,14 +26,25 @@ class FleetMetrics(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    peak_demand_kw: float
+    peak_demand_kw: float = Field(title="Peak demand (kW)")
     peak_slot: int
-    peak_demand_without_battery_kw: float
+    peak_demand_without_battery_kw: float = Field(title="Peak without batteries (kW)")
     peak_slot_without_battery: int
-    peak_to_average_ratio: float
-    coincidence_factor: float
-    total_savings_pence: float
-    savings_per_home_pence: float
+    peak_to_average_ratio: float = Field(title="Peak-to-average ratio")
+    coincidence_factor: float = Field(title="Coincidence factor")
+    total_savings_pence: float = Field(title="Total saving (pence)")
+    savings_per_home_pence: float = Field(title="Saving per home (pence)")
+
+
+FLEET_METRICS = (
+    "peak_demand_kw",
+    "peak_demand_without_battery_kw",
+    "peak_to_average_ratio",
+    "coincidence_factor",
+    "total_savings_pence",
+    "savings_per_home_pence",
+)
+"""The fields of ``FleetMetrics`` reported as intervals; the peak slots are not."""
 
 
 class DayMetrics(BaseModel):

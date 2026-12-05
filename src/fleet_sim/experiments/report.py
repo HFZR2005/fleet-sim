@@ -17,6 +17,7 @@ from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.experiments.scenario import collect_days
 from fleet_sim.models.results import (
+    FLEET_METRICS,
     ComparisonName,
     ConfidenceInterval,
     DayMetrics,
@@ -28,14 +29,6 @@ from fleet_sim.models.scenario import FleetMode, Scenario
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 
 _LEVEL = 0.95
-_METRICS = (
-    "peak_demand_kw",
-    "peak_demand_without_battery_kw",
-    "peak_to_average_ratio",
-    "coincidence_factor",
-    "total_savings_pence",
-    "savings_per_home_pence",
-)
 
 
 def replication_seed(master: int, index: int) -> int:
@@ -163,11 +156,11 @@ def run_experiment(
     seeds = [
         replication_seed(scenario.seed, index) for index in range(scenario.replications)
     ]
-    as_written: dict[str, list[float]] = {name: [] for name in _METRICS}
-    with_battery: dict[str, list[float]] = {name: [] for name in _METRICS}
-    without_battery: dict[str, list[float]] = {name: [] for name in _METRICS}
-    diverse: dict[str, list[float]] = {name: [] for name in _METRICS}
-    identical: dict[str, list[float]] = {name: [] for name in _METRICS}
+    as_written: dict[str, list[float]] = {name: [] for name in FLEET_METRICS}
+    with_battery: dict[str, list[float]] = {name: [] for name in FLEET_METRICS}
+    without_battery: dict[str, list[float]] = {name: [] for name in FLEET_METRICS}
+    diverse: dict[str, list[float]] = {name: [] for name in FLEET_METRICS}
+    identical: dict[str, list[float]] = {name: [] for name in FLEET_METRICS}
     other_mode: FleetMode = "identical" if scenario.mode == "diverse" else "diverse"
     n_days = (scenario.end - scenario.start).days + 1
     progress.task("Solving", scenario.replications * 3 * n_days)
@@ -206,7 +199,7 @@ def run_experiment(
             progress,
             f"{label}, no battery",
         )
-        for name in _METRICS:
+        for name in FLEET_METRICS:
             as_written[name].append(written[name])
             with_battery[name].append(written[name])
             without_battery[name].append(no_battery[name])
@@ -223,13 +216,13 @@ def run_experiment(
             MetricEstimate(
                 metric=name, interval=t_interval(as_written[name], level=level)
             )
-            for name in _METRICS
+            for name in FLEET_METRICS
         ],
         without_batteries=[
             MetricEstimate(
                 metric=name, interval=t_interval(without_battery[name], level=level)
             )
-            for name in _METRICS
+            for name in FLEET_METRICS
         ],
         battery=[
             PairedDifference(
@@ -246,7 +239,7 @@ def run_experiment(
                     level=level,
                 ),
             )
-            for name in _METRICS
+            for name in FLEET_METRICS
         ],
         diversity=[
             PairedDifference(
@@ -263,7 +256,7 @@ def run_experiment(
                     level=level,
                 ),
             )
-            for name in _METRICS
+            for name in FLEET_METRICS
         ],
     )
 
@@ -289,7 +282,7 @@ def replication_means(
         progress=progress,
         label=label,
     )
-    return {name: _mean_over_days(days, name) for name in _METRICS}
+    return {name: _mean_over_days(days, name) for name in FLEET_METRICS}
 
 
 def _mean_over_days(days: list[DayMetrics], metric: str) -> float:

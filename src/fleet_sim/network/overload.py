@@ -19,16 +19,6 @@ from fleet_sim.models.network import (
 _HOURS_PER_SLOT = 0.5
 _SLOTS_PER_HOUR = 2
 
-# The numeric fields of ``ReplicationOverload``: each is one sample per
-# replication when a scenario reports intervals.
-OVERLOAD_METRICS = (
-    "transformers_overloaded_share",
-    "mean_peak_utilisation",
-    "worst_peak_utilisation",
-    "total_overload_energy_kwh",
-    "hidden_overload_share",
-)
-
 
 def day_overload(day: date, nodes: list[NodeFeedback]) -> DayOverload:
     """Overload totals for ``day``.

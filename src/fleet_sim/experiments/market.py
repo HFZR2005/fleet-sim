@@ -33,12 +33,14 @@ from fleet_sim.experiments.report import (
 from fleet_sim.fleet.frames import frames_for_day
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.market import (
+    MARKET_METRICS,
     DiagnosticsRecord,
     EquilibriumDiagnostics,
     MarketDay,
     MarketMetrics,
 )
 from fleet_sim.models.network import (
+    OVERLOAD_METRICS,
     ReplicationOverload,
 )
 from fleet_sim.models.prices import civil_days
@@ -51,7 +53,6 @@ from fleet_sim.models.results import (
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.network.flow import Network
 from fleet_sim.network.overload import (
-    OVERLOAD_METRICS,
     day_overload,
     summarise_replication,
 )
@@ -66,15 +67,6 @@ from fleet_sim.scheduling.market import (
     DayPricing,
     MarketScheduler,
     market_metrics,
-)
-
-_MARKET_METRICS = (
-    "peak_added_load_gw",
-    "peak_added_load_hour",
-    "saving_per_battery_home_p_per_day",
-    "non_battery_price_change_p_per_day",
-    "mean_charge_price_p_per_kwh",
-    "mean_discharge_price_p_per_kwh",
 )
 
 
@@ -252,12 +244,12 @@ def _level(point: _Point, samples: _Samples, baseline: _Samples) -> MarketLevelR
         rho=point.rho,
         national_batteries=point.national_batteries,
         penetration=point.penetration,
-        market=estimates(samples.market, _MARKET_METRICS),
+        market=estimates(samples.market, MARKET_METRICS),
         overload={
             name: estimates(rows, OVERLOAD_METRICS)
             for name, rows in samples.overload.items()
         },
-        market_change=_change(samples.market, baseline.market, _MARKET_METRICS),
+        market_change=_change(samples.market, baseline.market, MARKET_METRICS),
         overload_change={
             name: _change(rows, baseline.overload[name], OVERLOAD_METRICS)
             for name, rows in samples.overload.items()

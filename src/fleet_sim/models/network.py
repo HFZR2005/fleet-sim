@@ -209,9 +209,19 @@ class ReplicationOverload(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    transformers_overloaded_share: float
-    mean_peak_utilisation: float
-    worst_peak_utilisation: float
-    total_overload_energy_kwh: float
+    transformers_overloaded_share: float = Field(title="Transformers overloaded")
+    mean_peak_utilisation: float = Field(title="Mean peak utilisation")
+    worst_peak_utilisation: float = Field(title="Worst peak utilisation")
+    total_overload_energy_kwh: float = Field(title="Total overload energy (kWh)")
     overload_hour: int | None
-    hidden_overload_share: float
+    hidden_overload_share: float = Field(title="Hidden overload share")
+
+
+OVERLOAD_METRICS = (
+    "transformers_overloaded_share",
+    "mean_peak_utilisation",
+    "worst_peak_utilisation",
+    "total_overload_energy_kwh",
+    "hidden_overload_share",
+)
+"""The fields of ``ReplicationOverload`` reported as intervals; the overload hour is not."""

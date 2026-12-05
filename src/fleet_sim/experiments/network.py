@@ -21,7 +21,7 @@ from fleet_sim.experiments.report import (
 )
 from fleet_sim.fleet.frames import frames_for_day
 from fleet_sim.models.frames import Frame
-from fleet_sim.models.network import NetworkSpec, ReplicationOverload
+from fleet_sim.models.network import OVERLOAD_METRICS, NetworkSpec, ReplicationOverload
 from fleet_sim.models.prices import civil_days
 from fleet_sim.models.results import (
     NetworkExperiment,
@@ -31,7 +31,6 @@ from fleet_sim.models.results import (
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.network.flow import Network
 from fleet_sim.network.overload import (
-    OVERLOAD_METRICS,
     day_overload,
     summarise_replication,
 )

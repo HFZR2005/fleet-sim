@@ -6,8 +6,11 @@ from rich.console import Console, Group
 from rich.table import Table
 from rich.text import Text
 
+from fleet_sim.models.market import MARKET_METRICS, MarketMetrics
+from fleet_sim.models.network import ReplicationOverload
 from fleet_sim.models.results import (
     ConfidenceInterval,
+    FleetMetrics,
     MarketRun,
     MarketSweep,
     MetricEstimate,
@@ -18,30 +21,8 @@ from fleet_sim.models.results import (
     find_metric,
 )
 
-_LABELS = {
-    "peak_demand_kw": "Peak demand (kW)",
-    "peak_demand_without_battery_kw": "Peak without batteries (kW)",
-    "peak_to_average_ratio": "Peak-to-average ratio",
-    "coincidence_factor": "Coincidence factor",
-    "total_savings_pence": "Total saving (pence)",
-    "savings_per_home_pence": "Saving per home (pence)",
-    "transformers_overloaded_share": "Transformers overloaded",
-    "mean_peak_utilisation": "Mean peak utilisation",
-    "worst_peak_utilisation": "Worst peak utilisation",
-    "total_overload_energy_kwh": "Total overload energy (kWh)",
-    "hidden_overload_share": "Hidden overload share",
-}
-
 _OVERLOADED = "transformers_overloaded_share"
 _ALLOCATION_LABELS = {"joint": "Joint", "replanned": "Re-planned"}
-_MARKET_LABELS = {
-    "peak_added_load_gw": "Peak added load (GW)",
-    "peak_added_load_hour": "Peak hour",
-    "saving_per_battery_home_p_per_day": "Saving per battery home (p/day)",
-    "non_battery_price_change_p_per_day": "Price change, no battery (p/day)",
-    "mean_charge_price_p_per_kwh": "Charging price (p/kWh)",
-    "mean_discharge_price_p_per_kwh": "Discharging price (p/kWh)",
-}
 
 
 def run_scenario_view(result: ScenarioRun) -> Group:
@@ -120,7 +101,7 @@ def _market_blocks(sweep: MarketSweep, *, stubbed: bool) -> list[Table | Text]:
     change = Table(title=f"{prefix}Market measures, change from M = 0")
     for table in (market, change):
         _point_columns(table)
-        for label in _MARKET_LABELS.values():
+        for label in (_label(name) for name in MARKET_METRICS):
             table.add_column(label, justify="right")
     overload = Table(title=f"{prefix}Transformers overloaded")
     _point_columns(overload)
@@ -151,11 +132,11 @@ def _market_blocks(sweep: MarketSweep, *, stubbed: bool) -> list[Table | Text]:
             f"{100 * level.penetration:.0f}%",
         )
         market.add_row(
-            *point, *(_ci(find_metric(level.market, name)) for name in _MARKET_LABELS)
+            *point, *(_ci(find_metric(level.market, name)) for name in MARKET_METRICS)
         )
         change.add_row(
             *point,
-            *(_ci(find_metric(level.market_change, name)) for name in _MARKET_LABELS),
+            *(_ci(find_metric(level.market_change, name)) for name in MARKET_METRICS),
         )
         overload.add_row(
             *point,
@@ -260,7 +241,12 @@ def _bounds(interval: ConfidenceInterval) -> tuple[str, str, str]:
 
 
 def _label(metric: str) -> str:
-    return _LABELS.get(metric, metric)
+    """The title on the metric's field, or its name if it has none."""
+    for model in (FleetMetrics, ReplicationOverload, MarketMetrics):
+        field = model.model_fields.get(metric)
+        if field is not None and field.title is not None:
+            return field.title
+    return metric
 
 
 def _path_line(label: str, path: Path) -> Text:

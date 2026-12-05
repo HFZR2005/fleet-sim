@@ -164,13 +164,28 @@ class MarketMetrics(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    peak_added_load_gw: float
-    peak_added_load_hour: int
-    saving_per_battery_home_p_per_day: float
-    non_battery_price_change_p_per_day: float
-    mean_charge_price_p_per_kwh: float
-    mean_discharge_price_p_per_kwh: float
+    peak_added_load_gw: float = Field(title="Peak added load (GW)")
+    peak_added_load_hour: int = Field(title="Peak hour")
+    saving_per_battery_home_p_per_day: float = Field(
+        title="Saving per battery home (p/day)"
+    )
+    non_battery_price_change_p_per_day: float = Field(
+        title="Price change, no battery (p/day)"
+    )
+    mean_charge_price_p_per_kwh: float = Field(title="Charging price (p/kWh)")
+    mean_discharge_price_p_per_kwh: float = Field(title="Discharging price (p/kWh)")
     net_power_per_battery_home_kw: list[float]
+
+
+MARKET_METRICS = (
+    "peak_added_load_gw",
+    "peak_added_load_hour",
+    "saving_per_battery_home_p_per_day",
+    "non_battery_price_change_p_per_day",
+    "mean_charge_price_p_per_kwh",
+    "mean_discharge_price_p_per_kwh",
+)
+"""The fields of ``MarketMetrics`` reported as intervals; the profile is not."""
 
 
 class DiagnosticsRecord(BaseModel):
