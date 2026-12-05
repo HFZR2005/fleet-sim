@@ -23,7 +23,7 @@ from fleet_sim.models.results import (
     PairedDifference,
 )
 from fleet_sim.models.scenario import Scenario
-from fleet_sim.progress import NullProgress, RunProgress
+from fleet_sim.progress import NO_PROGRESS, RunProgress
 
 _LEVEL = 0.95
 _METRICS = (
@@ -98,7 +98,7 @@ def run_experiment(
     pool: HouseholdDemandPool,
     price_source: PriceSource,
     level: float = _LEVEL,
-    progress: RunProgress | None = None,
+    progress: RunProgress = NO_PROGRESS,
 ) -> ExperimentReport:
     """Run ``scenario.replications`` paired passes and report t-intervals.
 
@@ -122,9 +122,8 @@ def run_experiment(
     diverse: dict[str, list[float]] = {name: [] for name in _METRICS}
     identical: dict[str, list[float]] = {name: [] for name in _METRICS}
     other_mode = "identical" if scenario.mode == "diverse" else "diverse"
-    reporter = progress if progress is not None else NullProgress()
     n_days = (scenario.end - scenario.start).days + 1
-    reporter.task("Solving", scenario.replications * 3 * n_days)
+    progress.task("Solving", scenario.replications * 3 * n_days)
     for index, seed in enumerate(seeds, start=1):
         # Three passes share this seed. The battery comparison keeps the
         # scenario's mode and changes only penetration. The diversity
@@ -137,7 +136,7 @@ def run_experiment(
             seed,
             penetration,
             scenario.mode,
-            reporter,
+            progress,
             f"{label}, {scenario.mode}",
         )
         other = replication_means(
@@ -147,7 +146,7 @@ def run_experiment(
             seed,
             penetration,
             other_mode,
-            reporter,
+            progress,
             f"{label}, {other_mode}",
         )
         no_battery = replication_means(
@@ -157,7 +156,7 @@ def run_experiment(
             seed,
             0.0,
             scenario.mode,
-            reporter,
+            progress,
             f"{label}, no battery",
         )
         for name in _METRICS:

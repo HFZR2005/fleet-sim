@@ -1,7 +1,8 @@
 """Optional progress reports for long runs.
 
-Library code calls this and stays quiet when no reporter is passed. The
-command line supplies one that draws on the terminal.
+Library code always reports; when the caller passes no reporter it gets
+``NO_PROGRESS``, which drops every report. The command line supplies one
+that draws on the terminal.
 """
 
 from typing import Protocol
@@ -37,3 +38,7 @@ class NullProgress:
 
     def close(self) -> None:
         return None
+
+
+NO_PROGRESS: RunProgress = NullProgress()
+"""The default reporter. It holds no state, so one instance serves every call."""

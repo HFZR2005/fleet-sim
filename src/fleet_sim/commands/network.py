@@ -35,7 +35,7 @@ from fleet_sim.models.results import (
     ScenarioRun,
 )
 from fleet_sim.models.scenario import Scenario
-from fleet_sim.progress import RunProgress
+from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.random_streams import RandomStreams
 from fleet_sim.stubs import active_stubs, begin_stub_run, require_no_stubs
 from fleet_sim.viz.network import (
@@ -57,7 +57,7 @@ def run_network_scenario(
     pool: HouseholdDemandPool,
     price_source: PriceSource,
     output_dir: Path,
-    progress: RunProgress | None = None,
+    progress: RunProgress = NO_PROGRESS,
     release: bool = False,
 ) -> ScenarioRun:
     """Run ``scenario`` once the ``[network]`` section is present.
@@ -76,8 +76,7 @@ def run_network_scenario(
     penetrations = scenario.penetration_levels()
     dates = civil_days(scenario.start, scenario.end)
     n_passes = len(penetrations) * 2  # with + without batteries
-    if progress is not None:
-        progress.task("Network", scenario.replications * n_passes * len(dates))
+    progress.task("Network", scenario.replications * n_passes * len(dates))
     home_ids = [f"home-{i + 1}" for i in range(scenario.n_homes)]
     topology_streams = RandomStreams(scenario.seed)
     spec = build_topology(home_ids, settings, topology_streams)
@@ -133,9 +132,8 @@ def run_network_scenario(
                 # The without-batteries pass is the same for every penetration
                 # within a replication (same topology, same demand, penetration=0).
                 # Advance progress without re-running.
-                if progress is not None:
-                    for _ in dates:
-                        progress.advance()
+                for _ in dates:
+                    progress.advance()
             for name in OVERLOAD_METRICS:
                 samples[penetration]["without"][name].append(
                     float(getattr(no_battery, name))
@@ -222,7 +220,7 @@ def _run_one_replication(
     penetration: float,
     seed: int,
     dates: list[date],
-    progress: RunProgress | None,
+    progress: RunProgress,
     label: str,
     *,
     collect_frames: bool,
@@ -246,8 +244,7 @@ def _run_one_replication(
     base = assign_transformers(generated.fleet, spec)
     day_reports = []
     for day in dates:
-        if progress is not None:
-            progress.detail(f"{label}, {day.isoformat()}")
+        progress.detail(f"{label}, {day.isoformat()}")
         prices = price_source.load(day, scenario.region)
         loaded = with_demand(base, pool, day)
         fleet = loaded.fleet
@@ -266,8 +263,7 @@ def _run_one_replication(
         day_reports.append(day_overload(day, nodes))
         if collect_frames:
             frame_sink.extend(frames_for_day(prices, solved))
-        if progress is not None:
-            progress.advance()
+        progress.advance()
     return summarise_replication(day_reports)
 
 

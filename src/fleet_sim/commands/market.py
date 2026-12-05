@@ -58,7 +58,7 @@ from fleet_sim.models.results import (
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.prices.config import load_config
 from fleet_sim.prices.parameters import load_price_model
-from fleet_sim.progress import RunProgress
+from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.random_streams import RandomStreams
 from fleet_sim.stubs import active_stubs, begin_stub_run, require_no_stubs
 from fleet_sim.viz.market import (
@@ -110,7 +110,7 @@ def run_market_scenario(
     output_dir: Path,
     calibration_path: Path,
     cache_dir: Path | None = None,
-    progress: RunProgress | None = None,
+    progress: RunProgress = NO_PROGRESS,
     release: bool = False,
 ) -> ScenarioRun:
     """Run ``scenario`` with its ``[market]`` and ``[network]`` sections.
@@ -161,8 +161,7 @@ def run_market_scenario(
         for m in levels
     ]
     solve_count = scenario.replications * len(points) * len(dates)
-    if progress is not None:
-        progress.task("Market", solve_count)
+    progress.task("Market", solve_count)
     home_ids = [f"home-{i + 1}" for i in range(scenario.n_homes)]
     spec = build_topology(home_ids, scenario.network, RandomStreams(scenario.seed))
 
@@ -204,15 +203,13 @@ def run_market_scenario(
                         )
                         days: list[MarketDay] = []
                         for fleet, day_inputs in zip(fleets, inputs[name], strict=True):
-                            if progress is not None:
-                                progress.detail(f"{label}, {day_inputs.day}")
+                            progress.detail(f"{label}, {day_inputs.day}")
                             days.append(
                                 solve_market_day(
                                     fleet, day_inputs, national_batteries, settings
                                 )
                             )
-                            if progress is not None:
-                                progress.advance()
+                            progress.advance()
                         _record(samples[point], spec, days)
                         records.extend(
                             DiagnosticsRecord(

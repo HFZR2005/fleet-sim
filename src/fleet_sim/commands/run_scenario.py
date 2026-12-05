@@ -28,7 +28,7 @@ from fleet_sim.models.results import (
     ScenarioRun,
 )
 from fleet_sim.models.scenario import Scenario
-from fleet_sim.progress import RunProgress
+from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.viz.results import plot_diversity_day, plot_penetration_curve
 from fleet_sim.viz.save import save_figure
 
@@ -42,7 +42,7 @@ def run_saved_scenario(
     calibration_path: Path,
     max_households: int = 100,
     price_cache_dir: Path | None = None,
-    progress: RunProgress | None = None,
+    progress: RunProgress = NO_PROGRESS,
     release: bool = False,
 ) -> ScenarioRun:
     """Run ``scenario_path`` and write frames, metadata, metrics, and figures.
@@ -95,8 +95,7 @@ def run_saved_scenario(
         )
     metadata = run_metadata(scenario)
     n_days = (scenario.end - scenario.start).days + 1
-    if progress is not None:
-        progress.task("Frames", n_days)
+    progress.task("Frames", n_days)
     _days, _fallbacks, frames = collect_days(
         scenario,
         pool=pool,
@@ -122,8 +121,7 @@ def run_saved_scenario(
     )
     diversity_figure = output_dir / "diversity"
     penetration_figure = output_dir / "penetration"
-    if progress is not None:
-        progress.task("Diversity figure", 2)
+    progress.task("Diversity figure", 2)
     _save_diversity(
         scenario,
         pool,
@@ -171,7 +169,7 @@ def _save_diversity(
     experiment: ExperimentReport,
     penetration: float,
     stem: Path,
-    progress: RunProgress | None,
+    progress: RunProgress,
 ) -> None:
     dates = civil_days(scenario.start, scenario.end)
     day = dates[len(dates) // 2]

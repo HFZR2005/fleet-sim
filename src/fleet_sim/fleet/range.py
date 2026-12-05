@@ -14,7 +14,7 @@ from fleet_sim.fleet.solve import solve_fleet
 from fleet_sim.models.fleet import Fleet
 from fleet_sim.models.prices import civil_days, london_day_bounds_utc
 from fleet_sim.models.results import DayReport, FleetRange, Spread
-from fleet_sim.progress import RunProgress
+from fleet_sim.progress import NO_PROGRESS, RunProgress
 
 
 def run_fleet_days(
@@ -24,17 +24,15 @@ def run_fleet_days(
     end: date,
     region: str,
     price_source: PriceSource,
-    progress: RunProgress | None = None,
+    progress: RunProgress = NO_PROGRESS,
 ) -> FleetRange:
     """Solve ``homes`` on every civil day from ``start`` through ``end``."""
     if end < start:
         raise ValueError(f"end {end.isoformat()} is before start {start.isoformat()}")
     reports: list[DayReport] = []
-    if progress is not None:
-        progress.task("Days", (end - start).days + 1)
+    progress.task("Days", (end - start).days + 1)
     for day in civil_days(start, end):
-        if progress is not None:
-            progress.detail(day.isoformat())
+        progress.detail(day.isoformat())
         london_day_bounds_utc(day)
         prices = price_source.load(day, region)
         solution = solve_fleet(homes, prices, None)
@@ -45,8 +43,7 @@ def run_fleet_days(
                 solution=solution,
             )
         )
-        if progress is not None:
-            progress.advance()
+        progress.advance()
     return FleetRange(
         days=reports,
         peak_demand_kw=_spread([report.metrics.peak_demand_kw for report in reports]),

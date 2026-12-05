@@ -19,7 +19,7 @@ from fleet_sim.models.results import (
     PenetrationSweep,
 )
 from fleet_sim.models.scenario import Scenario
-from fleet_sim.progress import NullProgress, RunProgress
+from fleet_sim.progress import NO_PROGRESS, RunProgress
 
 # A watt. Solver dust below this does not count as the battery peak exceeding
 # the no-battery peak.
@@ -53,7 +53,7 @@ def run_penetration_sweep(
     pool: HouseholdDemandPool,
     price_source: PriceSource,
     level: float = _LEVEL,
-    progress: RunProgress | None = None,
+    progress: RunProgress = NO_PROGRESS,
 ) -> PenetrationSweep:
     """Run every penetration in ``scenario`` for ``scenario.replications`` seeds.
 
@@ -71,9 +71,8 @@ def run_penetration_sweep(
         penetration: {name: [] for name in (*_METRICS, _NO_BATTERY_PEAK)}
         for penetration in penetrations
     }
-    reporter = progress if progress is not None else NullProgress()
     n_days = (scenario.end - scenario.start).days + 1
-    reporter.task("Penetration", len(seeds) * len(penetrations) * n_days)
+    progress.task("Penetration", len(seeds) * len(penetrations) * n_days)
     for index, seed in enumerate(seeds, start=1):
         for penetration in penetrations:
             means = replication_means(
@@ -83,7 +82,7 @@ def run_penetration_sweep(
                 seed,
                 penetration,
                 scenario.mode,
-                reporter,
+                progress,
                 (
                     f"replication {index}/{scenario.replications}, "
                     f"penetration {penetration:.0%}"

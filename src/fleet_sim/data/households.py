@@ -23,7 +23,7 @@ from fleet_sim.models.demand import (
     ElexonSeason,
     HouseholdLoad,
 )
-from fleet_sim.progress import RunProgress
+from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.random_streams import RandomStreams
 
 _CACHE_DIR = Path(".cache") / "lcl"
@@ -55,7 +55,7 @@ class HouseholdDemandPool:
         path: Path,
         *,
         max_households: int | None = None,
-        progress: RunProgress | None = None,
+        progress: RunProgress = NO_PROGRESS,
     ) -> HouseholdDemandPool:
         """Read complete days from an official Low Carbon London CSV or zip.
 
@@ -74,23 +74,19 @@ class HouseholdDemandPool:
                 )
         days: list[_TrialDay] = []
         seen: set[str] = set()
-        if progress is not None:
-            progress.task("Reading households", max_households)
+        progress.task("Reading households", max_households)
         for trial_day in _all_days(path):
             if trial_day.household_id not in seen:
                 if max_households is not None and len(seen) >= max_households:
                     break
-                if seen and progress is not None:
+                if seen:
                     progress.advance()
                 seen.add(trial_day.household_id)
-                if progress is not None:
-                    progress.detail(
-                        _household_detail(
-                            len(seen), max_households, trial_day.household_id
-                        )
-                    )
+                progress.detail(
+                    _household_detail(len(seen), max_households, trial_day.household_id)
+                )
             days.append(trial_day)
-        if progress is not None and seen:
+        if seen:
             progress.advance()
         return cls(days)
 
