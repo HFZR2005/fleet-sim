@@ -4,8 +4,9 @@ from datetime import date
 from pathlib import Path
 
 from fleet_sim.config_file import load_toml_model
-from fleet_sim.data.demand import HOURS_PER_SLOT, DemandProfile, FixedDemandProfile
+from fleet_sim.data.demand import DemandProfile, FixedDemandProfile
 from fleet_sim.data.source import PriceSource
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.home import HomeDay
 from fleet_sim.models.results import HomeRun
 from fleet_sim.models.scenario import RunHomeConfig

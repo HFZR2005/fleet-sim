@@ -13,6 +13,7 @@ from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.viz.style import (
     BAND_ALPHA,
     DIVERSE,
@@ -27,8 +28,6 @@ from fleet_sim.viz.style import (
     apply_style,
     style_axes,
 )
-
-_HOURS_PER_SLOT = 0.5
 
 
 def read_penetration_curve(
@@ -122,7 +121,7 @@ def plot_diversity_day(
     figure = Figure(figsize=DIVERSITY_FIGURE_INCHES)
     FigureCanvasAgg(figure)
     ax = figure.subplots()
-    edges = [_HOURS_PER_SLOT * slot for slot in range(len(diverse_kw) + 1)]
+    edges = [HOURS_PER_SLOT * slot for slot in range(len(diverse_kw) + 1)]
     ax.stairs(
         list(identical_kw),
         edges,

@@ -15,6 +15,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
 from fleet_sim.fleet.frames import read_frames
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.viz.style import (
     BAND_ALPHA,
     IMPORT_WITH_BATTERY,
@@ -29,9 +30,6 @@ from fleet_sim.viz.style import (
     apply_style,
     style_axes,
 )
-
-_HOURS_PER_SLOT = 0.5
-
 
 # ---------------------------------------------------------------------------
 # Figure 1: overloaded share vs penetration
@@ -182,7 +180,7 @@ def plot_transformer_day(data: TransformerDay) -> Figure:
     FigureCanvasAgg(figure)
     ax = figure.subplots()
     n_slots = len(data.flow_kw)
-    edges = [_HOURS_PER_SLOT * i for i in range(n_slots + 1)]
+    edges = [HOURS_PER_SLOT * i for i in range(n_slots + 1)]
 
     ax.stairs(
         data.demand_kw,

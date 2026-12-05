@@ -17,6 +17,7 @@ import matplotlib as mpl
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.results import (
     ConfidenceInterval,
     MarketLevelResult,
@@ -37,7 +38,6 @@ from fleet_sim.viz.style import (
 
 _SAVING = "saving_per_battery_home_p_per_day"
 _OVERLOADED = "transformers_overloaded_share"
-_HOURS_PER_SLOT = 0.5
 _ALLOCATION_TITLES = {
     "joint": "Solver picks who charges",
     "replanned": "Each home plans alone",
@@ -74,7 +74,7 @@ def plot_added_load(sweep: MarketSweep) -> Figure:
     colours = _fleet_colours([level.national_batteries for level in levels])
     for level in levels:
         profile = level.net_power_per_battery_home_kw
-        hours = [slot * _HOURS_PER_SLOT for slot in range(len(profile))]
+        hours = [slot * HOURS_PER_SLOT for slot in range(len(profile))]
         if level.national_batteries == 0:
             ax.plot(
                 hours,

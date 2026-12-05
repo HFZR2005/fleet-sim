@@ -6,11 +6,11 @@ import pytest
 from pydantic import ValidationError
 
 from fleet_sim.data.demand import (
-    HOURS_PER_SLOT,
     DemandProfile,
     ElexonProfileClass1,
     FixedDemandProfile,
 )
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.demand import DemandSeries
 
 # Profile Class 1 winter weekday, published average kW summed over the day

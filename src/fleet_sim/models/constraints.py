@@ -13,6 +13,10 @@ from pydantic import Field, NonNegativeFloat
 SLOTS_PER_DAY = 48
 """Half-hour slots in a UK civil day without a clock change."""
 
+HOURS_PER_SLOT = 0.5
+"""(DT) in ``docs/formulation.md``: a slot's energy in kWh is its power in kW
+times this."""
+
 Fraction = Annotated[float, Field(ge=0, le=1)]
 """A share or state of charge in [0, 1]. 90% is written 0.9."""
 

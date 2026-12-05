@@ -15,7 +15,7 @@ from numpy.typing import NDArray
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import block_diag, coo_array, hstack, vstack
 
-from fleet_sim.models.constraints import SLOTS_PER_DAY
+from fleet_sim.models.constraints import HOURS_PER_SLOT, SLOTS_PER_DAY
 from fleet_sim.models.fleet import Fleet, SolvedHome
 from fleet_sim.models.home import HomeDay, Schedule
 from fleet_sim.models.market import (
@@ -26,7 +26,7 @@ from fleet_sim.models.market import (
 )
 from fleet_sim.models.prices import PriceSeries, require_gsp_region
 from fleet_sim.models.scheduling import ScheduledDay
-from fleet_sim.optimise.home import SLOT_HOURS, HomeProblem, build_home
+from fleet_sim.optimise.home import HomeProblem, build_home
 from fleet_sim.scheduling.independent import solve_fleet
 
 # A home-slot whose charge and discharge both exceed this charges and
@@ -172,7 +172,7 @@ def build_fleet(
     home_columns = sum(home.columns.count for home in homes)
     segment_columns = SLOTS_PER_DAY * segments
     cost = np.zeros(home_columns + segment_columns, dtype=np.float64)
-    cost[home_columns:] = SLOT_HOURS * slopes.reshape(-1)
+    cost[home_columns:] = HOURS_PER_SLOT * slopes.reshape(-1)
 
     lower = np.concatenate(
         [*(home.bounds.lb for home in homes), np.zeros(segment_columns)]
@@ -497,7 +497,7 @@ def market_metrics(days: list[MarketDay]) -> MarketMetrics:
         batteries = set(day.battery_home_ids)
         for home in day.allocations[JOINT]:
             demand = np.asarray(home.demand_kw, dtype=np.float64)
-            change_p += SLOT_HOURS * float(np.dot(price - historical, demand))
+            change_p += HOURS_PER_SLOT * float(np.dot(price - historical, demand))
             if home.home_id not in batteries:
                 continue
             schedule = home.schedule
@@ -505,11 +505,11 @@ def market_metrics(days: list[MarketDay]) -> MarketMetrics:
             discharge = np.asarray(schedule.discharge_kw, dtype=np.float64)
             grid = np.asarray(schedule.grid_import_kw, dtype=np.float64)
             net_kw[index] += charge - discharge
-            saving_p += SLOT_HOURS * float(np.dot(price, demand - grid))
-            charge_kwh += SLOT_HOURS * float(charge.sum())
-            charge_p += SLOT_HOURS * float(np.dot(price, charge))
-            discharge_kwh += SLOT_HOURS * float(discharge.sum())
-            discharge_p += SLOT_HOURS * float(np.dot(price, discharge))
+            saving_p += HOURS_PER_SLOT * float(np.dot(price, demand - grid))
+            charge_kwh += HOURS_PER_SLOT * float(charge.sum())
+            charge_p += HOURS_PER_SLOT * float(np.dot(price, charge))
+            discharge_kwh += HOURS_PER_SLOT * float(discharge.sum())
+            discharge_p += HOURS_PER_SLOT * float(np.dot(price, discharge))
     if charge_kwh <= 0 or discharge_kwh <= 0:
         raise ValueError(
             "mean charging and discharging prices need the fleet to charge "

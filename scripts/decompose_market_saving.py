@@ -37,6 +37,7 @@ from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.experiments.report import replication_seed, t_interval
 from fleet_sim.experiments.scenario import load_scenario
 from fleet_sim.fleet.generate import generate_fleet, with_demand
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.fleet import SolvedHome
 from fleet_sim.models.market import MarketDay
 from fleet_sim.network.topology import assign_transformers, build_topology
@@ -51,7 +52,6 @@ _SCENARIO = _ROOT / "scenarios" / "market-sweep.toml"
 _ZIP = _ROOT / ".cache" / "lcl" / "LCL-FullData.zip"
 _CALIBRATION = _ROOT / "calibration" / "price_curves.toml"
 _POOL_HOUSEHOLDS = 100
-_SLOT_HOURS = 0.5
 
 Array = npt.NDArray[np.float64]
 
@@ -127,7 +127,7 @@ def _measure(
     """Add one replication's measures at every M to ``samples``."""
     baseline = solved[0.0]
     battery_homes = len(baseline[0].battery_home_ids)
-    scale = _SLOT_HOURS / (battery_homes * len(baseline))
+    scale = HOURS_PER_SLOT / (battery_homes * len(baseline))
     historical = np.array([day.historical_prices.price_p_per_kwh for day in baseline])
     charge_0, discharge_0 = _flows(baseline, "joint")
     for m, market_days in solved.items():

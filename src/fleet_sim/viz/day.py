@@ -10,6 +10,7 @@ from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.home import Schedule
 from fleet_sim.viz.style import (
     DAY_FIGURE_INCHES,
@@ -21,9 +22,6 @@ from fleet_sim.viz.style import (
     apply_style,
     style_axes,
 )
-
-# (DT). Slot t occupies the half hour starting at t * 0.5 hours.
-_HOURS_PER_SLOT = 0.5
 
 
 def plot_day(
@@ -102,7 +100,7 @@ def _stairs(
 
 
 def _edges_h(n_slots: int) -> list[float]:
-    return [_HOURS_PER_SLOT * slot for slot in range(n_slots + 1)]
+    return [HOURS_PER_SLOT * slot for slot in range(n_slots + 1)]
 
 
 def _require_length(name: str, values: Sequence[float], n_slots: int) -> None:

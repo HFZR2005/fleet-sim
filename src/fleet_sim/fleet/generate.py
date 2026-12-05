@@ -14,7 +14,7 @@ from scipy.stats import truncnorm
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.fleet.homes import identical_homes
-from fleet_sim.models.constraints import SLOTS_PER_DAY
+from fleet_sim.models.constraints import HOURS_PER_SLOT, SLOTS_PER_DAY
 from fleet_sim.models.demand import DemandFallback
 from fleet_sim.models.fleet import Fleet, GeneratedFleet, Home
 from fleet_sim.models.home import BatterySpec
@@ -27,8 +27,6 @@ from fleet_sim.models.scenario import (
 )
 from fleet_sim.random_streams import RandomStreams
 
-# (DT) in docs/formulation.md. Demand from the pool is kWh per half hour.
-_HOURS_PER_SLOT = 0.5
 _SOC_INITIAL = 0.5
 
 # One-way efficiency. The mean matches home.toml. The bounds stay inside the
@@ -93,7 +91,7 @@ def generate_fleet(
     fallbacks: list[DemandFallback] = []
     for index, household_id in enumerate(households):
         load = pool.load(household_id, day)
-        demand_kw = [energy / _HOURS_PER_SLOT for energy in load.series.demand_kwh]
+        demand_kw = [energy / HOURS_PER_SLOT for energy in load.series.demand_kwh]
         if load.fallback is not None:
             fallbacks.append(load.fallback)
         battery: BatterySpec | None = _draw_battery(battery_stream, products)
@@ -133,7 +131,7 @@ def with_demand(fleet: Fleet, pool: HouseholdDemandPool, day: date) -> Generated
             home.model_copy(
                 update={
                     "demand_kw": [
-                        energy / _HOURS_PER_SLOT for energy in load.series.demand_kwh
+                        energy / HOURS_PER_SLOT for energy in load.series.demand_kwh
                     ]
                 }
             )

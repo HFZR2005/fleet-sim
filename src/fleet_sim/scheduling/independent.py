@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from datetime import date
 
 from fleet_sim.data.source import PriceSource
+from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.fleet import Fleet, FleetDay, SolvedHome
 from fleet_sim.models.home import HomeDay, Schedule
 from fleet_sim.models.network import HomeProfile
@@ -108,7 +109,7 @@ def _demand_only_schedule(
     """
     slots = len(demand_kw)
     cost_pence = sum(
-        price * demand * 0.5
+        price * demand * HOURS_PER_SLOT
         for price, demand in zip(price_p_per_kwh, demand_kw, strict=True)
     )
     return Schedule(
