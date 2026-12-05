@@ -16,7 +16,7 @@ from fleet_sim.models.demand import DemandFallback
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.prices import civil_days, london_day_bounds_utc
 from fleet_sim.models.results import DayMetrics
-from fleet_sim.models.scenario import Scenario
+from fleet_sim.models.scenario import FleetMode, Scenario
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.scheduling.independent import solve_fleet
 
@@ -33,7 +33,7 @@ def collect_days(
     price_source: PriceSource,
     seed: int,
     penetration: float,
-    mode: str,
+    mode: FleetMode,
     progress: RunProgress = NO_PROGRESS,
     label: str = "",
 ) -> tuple[list[DayMetrics], list[DemandFallback], list[Frame]]:
@@ -43,8 +43,6 @@ def collect_days(
     a single run, and a derived seed for one replication. ``mode`` is
     ``diverse`` or ``identical``.
     """
-    if mode not in ("diverse", "identical"):
-        raise ValueError(f"mode must be 'diverse' or 'identical' (got {mode!r})")
     assigned = generate_fleet(
         pool,
         scenario.start,
@@ -52,7 +50,6 @@ def collect_days(
         seed,
         penetration,
         region=scenario.region,
-        mode="diverse",
         distribution=scenario.battery,
     )
     days: list[DayMetrics] = []

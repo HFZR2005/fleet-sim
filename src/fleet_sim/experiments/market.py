@@ -236,7 +236,6 @@ def _draw_fleets(
         seed,
         penetration,
         region=scenario.region,
-        mode="diverse",
         distribution=scenario.battery,
         transformer_map=spec.home_transformer,
         rho=rho,

@@ -8,7 +8,6 @@ independence.
 import math
 from collections.abc import Sequence
 from datetime import date
-from typing import Literal
 
 import numpy as np
 from scipy.stats import truncnorm
@@ -38,7 +37,6 @@ _ETA_MEAN = 0.95
 _ETA_SD = 0.01
 _ETA_LOW = 0.92
 _ETA_HIGH = 0.97
-FleetMode = Literal["diverse", "identical"]
 
 
 # Usable kWh, then the inverter ratings sold with that size. 3.6 kW sits
@@ -60,16 +58,14 @@ def generate_fleet(
     penetration: float,
     *,
     region: str = "C",
-    mode: FleetMode = "diverse",
     distribution: BatteryDistribution | None = None,
     transformer_map: dict[str, str] | None = None,
     rho: float = 0.0,
 ) -> GeneratedFleet:
-    """Draw ``n_homes`` homes for ``day``.
+    """Draw ``n_homes`` homes for ``day``, each with its own household.
 
-    ``mode="diverse"`` gives each home its own household and, when it owns a
-    battery, its own product. ``mode="identical"`` builds the diverse fleet
-    and then returns ``n_homes`` copies of its mean home. The same seed
+    A home that owns a battery gets its own product. ``mean_fleet`` turns
+    the result into identical copies of its mean home. The same seed
     returns the same fleet. Households come from the ``demand`` stream,
     ownership from the ``penetration`` stream, and products from the
     ``battery`` stream. ``distribution`` replaces the catalogue in
@@ -83,8 +79,6 @@ def generate_fleet(
     gsp = require_gsp_region(region)
     _require_penetration(penetration)
     products = default_battery_distribution() if distribution is None else distribution
-    if mode not in ("diverse", "identical"):
-        raise ValueError(f"mode must be 'diverse' or 'identical' (got {mode!r})")
     streams = RandomStreams(seed)
     households = pool.assign(n_homes, streams)
     draws = [float(value) for value in streams.generator("penetration").random(n_homes)]
@@ -114,10 +108,7 @@ def generate_fleet(
                 demand_kw=demand_kw,
             )
         )
-    fleet = Fleet(homes=homes)
-    if mode == "identical":
-        fleet = mean_fleet(fleet)
-    return GeneratedFleet(fleet=fleet, fallbacks=fallbacks)
+    return GeneratedFleet(fleet=Fleet(homes=homes), fallbacks=fallbacks)
 
 
 def with_demand(fleet: Fleet, pool: HouseholdDemandPool, day: date) -> GeneratedFleet:

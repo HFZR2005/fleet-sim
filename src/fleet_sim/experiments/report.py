@@ -24,7 +24,7 @@ from fleet_sim.models.results import (
     MetricEstimate,
     PairedDifference,
 )
-from fleet_sim.models.scenario import Scenario
+from fleet_sim.models.scenario import FleetMode, Scenario
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 
 _LEVEL = 0.95
@@ -168,7 +168,7 @@ def run_experiment(
     without_battery: dict[str, list[float]] = {name: [] for name in _METRICS}
     diverse: dict[str, list[float]] = {name: [] for name in _METRICS}
     identical: dict[str, list[float]] = {name: [] for name in _METRICS}
-    other_mode = "identical" if scenario.mode == "diverse" else "diverse"
+    other_mode: FleetMode = "identical" if scenario.mode == "diverse" else "diverse"
     n_days = (scenario.end - scenario.start).days + 1
     progress.task("Solving", scenario.replications * 3 * n_days)
     for index, seed in enumerate(seeds, start=1):
@@ -274,7 +274,7 @@ def replication_means(
     price_source: PriceSource,
     seed: int,
     penetration: float,
-    mode: str,
+    mode: FleetMode,
     progress: RunProgress,
     label: str,
 ) -> dict[str, float]:

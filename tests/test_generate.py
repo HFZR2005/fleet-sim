@@ -11,6 +11,7 @@ from fleet_sim.fleet.generate import (
     _owned_indices,
     battery_owner_count,
     generate_fleet,
+    mean_fleet,
     with_demand,
 )
 from fleet_sim.models import BatterySpec
@@ -110,10 +111,10 @@ def test_drawn_batteries_are_catalogue_products_inside_the_efficiency_band() -> 
         assert battery.soc_initial == 0.5
 
 
-def test_identical_mode_copies_the_mean_home() -> None:
+def test_the_mean_fleet_copies_the_mean_home() -> None:
     pool = _pool()
     diverse = generate_fleet(pool, _DAY, 2, 11, 1.0)
-    identical = generate_fleet(pool, _DAY, 2, 11, 1.0, mode="identical")
+    identical = mean_fleet(diverse.fleet)
     left, right = diverse.fleet.homes
     assert left.battery is not None and right.battery is not None
     mean_demand = [
@@ -121,13 +122,13 @@ def test_identical_mode_copies_the_mean_home() -> None:
     ]
     mean_capacity = (left.battery.capacity_kwh + right.battery.capacity_kwh) / 2
 
-    assert [home.home_id for home in identical.fleet.homes] == ["home-1", "home-2"]
-    for home in identical.fleet.homes:
+    assert [home.home_id for home in identical.homes] == ["home-1", "home-2"]
+    for home in identical.homes:
         assert home.demand_kw == pytest.approx(mean_demand)
         assert home.battery is not None
         assert home.battery.capacity_kwh == pytest.approx(mean_capacity)
         assert home.household_id is None
-    assert identical.fleet.homes[0].battery == identical.fleet.homes[1].battery
+    assert identical.homes[0].battery == identical.homes[1].battery
 
 
 def test_reloading_a_day_keeps_the_battery_and_changes_the_demand() -> None:

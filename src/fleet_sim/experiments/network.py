@@ -149,7 +149,6 @@ def _replication(
         seed,
         penetration,
         region=scenario.region,
-        mode="diverse",
         distribution=scenario.battery,
         transformer_map=spec.home_transformer,
         rho=scenario.network.rho_levels()[0],
