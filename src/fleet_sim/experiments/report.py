@@ -130,7 +130,7 @@ def run_experiment(
         # scenario's mode and changes only penetration. The diversity
         # comparison keeps the penetration and changes only the mode.
         label = f"replication {index}/{scenario.replications}"
-        written = _means(
+        written = replication_means(
             scenario,
             pool,
             price_source,
@@ -140,7 +140,7 @@ def run_experiment(
             reporter,
             f"{label}, {scenario.mode}",
         )
-        other = _means(
+        other = replication_means(
             scenario,
             pool,
             price_source,
@@ -150,7 +150,7 @@ def run_experiment(
             reporter,
             f"{label}, {other_mode}",
         )
-        no_battery = _means(
+        no_battery = replication_means(
             scenario,
             pool,
             price_source,
@@ -222,7 +222,7 @@ def run_experiment(
     )
 
 
-def _means(
+def replication_means(
     scenario: Scenario,
     pool: HouseholdDemandPool,
     price_source: PriceSource,
@@ -232,6 +232,7 @@ def _means(
     progress: RunProgress,
     label: str,
 ) -> dict[str, float]:
+    """One replication's sample: each metric's mean over the date range."""
     days, _fallbacks, _frames = collect_days(
         scenario,
         pool=pool,

@@ -14,7 +14,7 @@ year is only ever returned by ``final_test_split``.
 from __future__ import annotations
 
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from statistics import fmean
 
@@ -24,6 +24,7 @@ from fleet_sim.data.fuel_cost import compute_fuel_cost
 from fleet_sim.data.residual_load import load_residual_load
 from fleet_sim.data.settlement import settlement_periods_utc
 from fleet_sim.data.wholesale import invert_rates
+from fleet_sim.models.prices import civil_days
 from fleet_sim.prices.config import CalibrationConfig, SplitSpec
 
 
@@ -212,8 +213,7 @@ def build_dataset(config: CalibrationConfig) -> PriceDataset:
 
     counts: dict[int, Counter[str]] = {}
     observations: list[PriceObservation] = []
-    day = data.start
-    while day <= data.end:
+    for day in civil_days(data.start, data.end):
         for stamp in settlement_periods_utc(day):
             year_counts = counts.setdefault(stamp.year, Counter())
             year_counts["expected"] += 1
@@ -238,7 +238,6 @@ def build_dataset(config: CalibrationConfig) -> PriceDataset:
                         year=stamp.year,
                     )
                 )
-        day += timedelta(days=1)
 
     if not observations:
         raise ValueError(

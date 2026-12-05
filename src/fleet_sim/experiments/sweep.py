@@ -6,8 +6,8 @@ such as ``scenarios/penetration-sweep.toml``.
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
-from fleet_sim.experiments.report import _means as _replication_means
 from fleet_sim.experiments.report import (
+    replication_means,
     replication_seed,
     require_replications,
     t_interval,
@@ -76,7 +76,7 @@ def run_penetration_sweep(
     reporter.task("Penetration", len(seeds) * len(penetrations) * n_days)
     for index, seed in enumerate(seeds, start=1):
         for penetration in penetrations:
-            means = _replication_means(
+            means = replication_means(
                 scenario,
                 pool,
                 price_source,

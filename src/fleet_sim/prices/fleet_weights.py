@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.models.frames import Frame
-from fleet_sim.models.prices import PriceSeries, require_gsp_region
+from fleet_sim.models.prices import PriceSeries, civil_days, require_gsp_region
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.scenario import collect_days, load_scenario
 
@@ -89,13 +89,11 @@ def fleet_charging(
     scenario = load_scenario(scenario_path)
     prices: dict[date, PriceSeries] = {}
     skipped: list[date] = []
-    day = start
-    while day <= end:
+    for day in civil_days(start, end):
         try:
             prices[day] = price_source.load(day, scenario.region)
         except ValueError:
             skipped.append(day)
-        day += timedelta(days=1)
 
     loaded = _LoadedPrices(prices)
     stamps: list[datetime] = []

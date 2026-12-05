@@ -1,7 +1,6 @@
-"""A scenario that names transformers: fleet, tree, solve, overload, figure.
+"""A scenario that names transformers: fleet, tree, solve, overload, figures.
 
-The figure is a stub. The summary across replications is the same t-interval
-as any other metric.
+The summary across replications is the same t-interval as any other metric.
 """
 
 from datetime import date
@@ -179,6 +178,8 @@ def run_network_scenario(
     )
     save_figure(plot_overload_curve([curve_series]), overload_curve_path)
 
+    # These two figures are drawn from the saved frame file, the same input
+    # a later reader of this run's output would use.
     transformer_day_path = output_dir / "transformer_day"
     transformer_day = read_transformer_day(frames_path)
     save_figure(plot_transformer_day(transformer_day), transformer_day_path)

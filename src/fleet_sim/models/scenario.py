@@ -133,9 +133,8 @@ class Scenario(BaseModel):
     """The file that fixes one experiment.
 
     ``penetration`` is one level, or a list of levels. A list is the
-    penetration sweep. Running that sweep is a later issue; this model
-    only records it. ``seed`` is the master seed. ``replications`` is how
-    many times that experiment is repeated. Repeating it is a later issue.
+    penetration sweep. ``seed`` is the master seed. ``replications`` is how
+    many times that experiment is repeated.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
