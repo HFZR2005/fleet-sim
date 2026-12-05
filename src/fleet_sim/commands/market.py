@@ -123,8 +123,7 @@ def run_market_scenario(
     """
     if scenario.market is None:
         raise ValueError("a market scenario needs a [market] section")
-    if scenario.network is None:
-        raise ValueError("a [market] scenario also needs a [network] section")
+    assert scenario.network is not None  # Scenario requires it with [market]
     if scenario.replications < 2:
         raise ValueError(
             f"a t-interval needs at least 2 replications (got {scenario.replications})"

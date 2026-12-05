@@ -205,6 +205,19 @@ class Scenario(BaseModel):
             )
         return self
 
+    @model_validator(mode="after")
+    def the_sections_fit_together(self) -> Self:
+        if self.market is not None and self.network is None:
+            raise ValueError("a [market] scenario also needs a [network] section")
+        if self.market is None and self.network is not None:
+            rho_levels = self.network.rho_levels()
+            if len(rho_levels) != 1:
+                raise ValueError(
+                    f"a network scenario takes one rho (got {rho_levels}); "
+                    "a [market] scenario can sweep it"
+                )
+        return self
+
     def penetration_levels(self) -> list[float]:
         """Every penetration this file names, as a list."""
         if isinstance(self.penetration, list):

@@ -1,5 +1,6 @@
 """A scenario file is enough to repeat a run. Tests never touch the network."""
 
+import tomllib
 from datetime import date, timedelta
 from importlib.metadata import version
 from pathlib import Path
@@ -12,7 +13,11 @@ from fleet_sim.fleet.frames import read_frames
 from fleet_sim.fleet.generate import generate_fleet
 from fleet_sim.models.market import MarketSettings
 from fleet_sim.models.prices import PriceSeries, london_day_bounds_utc
-from fleet_sim.models.scenario import BatteryDistribution, BatteryProductSpec
+from fleet_sim.models.scenario import (
+    BatteryDistribution,
+    BatteryProductSpec,
+    Scenario,
+)
 from fleet_sim.scenario import git_commit, load_scenario, read_metadata, run_scenario
 
 _ROOT = Path(__file__).parents[1]
@@ -114,6 +119,27 @@ def test_a_market_section_rejects_a_bad_value(
 
     with pytest.raises(ValueError, match=message):
         MarketSettings.model_validate(section)
+
+
+@pytest.mark.parametrize(
+    ("example", "section", "change", "message"),
+    [
+        ("market.toml", "network", None, "also needs a \\[network\\] section"),
+        ("network.toml", "network", {"rho": [0.0, 0.8]}, "takes one rho"),
+    ],
+)
+def test_a_scenario_rejects_sections_that_do_not_fit(
+    example: str, section: str, change: dict[str, object] | None, message: str
+) -> None:
+    # Only a [market] scenario sweeps rho, and it needs a network to price.
+    raw = tomllib.loads((_ROOT / "scenarios" / example).read_text(encoding="utf-8"))
+    if change is None:
+        del raw[section]
+    else:
+        raw[section] |= change
+
+    with pytest.raises(ValueError, match=message):
+        Scenario.model_validate(raw)
 
 
 def test_the_drawn_battery_comes_from_the_scenario_distribution() -> None:

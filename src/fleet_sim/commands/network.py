@@ -75,15 +75,9 @@ def run_network_scenario(
         raise ValueError(
             f"a t-interval needs at least 2 replications (got {scenario.replications})"
         )
-    rho_levels = scenario.network.rho_levels()
-    if len(rho_levels) != 1:
-        raise ValueError(
-            f"a network scenario takes one rho (got {rho_levels}); "
-            "a [market] scenario can sweep it"
-        )
     begin_stub_run()
     settings = scenario.network
-    rho = rho_levels[0]
+    rho = settings.rho_levels()[0]
     penetrations = scenario.penetration_levels()
     dates = _dates(scenario.start, scenario.end)
     n_passes = len(penetrations) * 2  # with + without batteries
