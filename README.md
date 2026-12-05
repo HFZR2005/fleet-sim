@@ -119,7 +119,7 @@ Set up and check the code:
 ```bash
 uv sync
 uv run pytest
-uv run mypy --strict src
+uv run mypy
 uv run ruff check
 uv run ruff format
 ```

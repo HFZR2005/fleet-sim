@@ -99,7 +99,7 @@ When exploring how the codebase does something, start with these files rather th
 - Units go in names: `capacity_kwh`, `max_charge_kw`, `price_p_per_kwh`. A slot is 30 minutes, so energy per slot is `power_kw * 0.5`.
 - Fractions, not percentages: state of charge and efficiencies are in [0, 1]. Validate this.
 - Any function implementing an equation states that equation in its docstring and references the section of `docs/formulation.md`.
-- Type everything; `mypy --strict` must pass. `ruff check` and `ruff format` must pass.
+- Type everything, tests included; `uv run mypy` (strict, over src and tests) must pass. `ruff check` and `ruff format` must pass.
 - Prefer clear code over clever code. No metaprogramming, no premature abstraction.
 
 ## Tests

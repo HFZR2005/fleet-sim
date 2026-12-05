@@ -31,6 +31,7 @@ def test_identical_homes_share_the_config_and_keep_distinct_ids() -> None:
     for home in fleet.homes:
         assert home.region == "C"
         assert home.transformer_id == "tx-1"
+        assert home.battery is not None
         assert home.battery.capacity_kwh == 10.0
         assert home.demand_kw == [0.3] * 48
     assert fleet.homes[0].demand_kw is not fleet.homes[1].demand_kw

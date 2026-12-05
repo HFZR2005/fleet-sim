@@ -5,6 +5,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
+from rich.table import Table
 from typer.testing import Result
 
 from fleet_sim.models.fleet import FleetDay, SolvedHome
@@ -116,6 +117,7 @@ def test_run_fleet_view_colours_the_new_peak_and_the_savings() -> None:
         )
     )
     table = view.renderables[1]
+    assert isinstance(table, Table)
     assert table.rows[0].style == "bold blue"
     assert table.rows[1].style == "dim"
     assert table.rows[4].style == "green"
@@ -133,6 +135,7 @@ def test_run_fleet_view_colours_the_new_peak_and_the_savings() -> None:
         )
     )
     lost_table = lost.renderables[1]
+    assert isinstance(lost_table, Table)
     assert lost_table.rows[4].style == "red"
     assert lost_table.rows[5].style == "red"
 

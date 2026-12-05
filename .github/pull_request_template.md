@@ -12,6 +12,6 @@ Closes #
 
 - [ ] I've read the whole diff and can explain every line
 - [ ] Tests added or updated, and none touch the network
-- [ ] `uv run pytest`, `uv run mypy --strict src`, `uv run ruff check` all pass
+- [ ] `uv run pytest`, `uv run mypy`, `uv run ruff check` all pass
 - [ ] `docs/formulation.md` updated if the maths changed
 - [ ] Figures regenerated if a plot changed

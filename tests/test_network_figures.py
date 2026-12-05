@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import matplotlib.colors as mcolors
+import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.collections import PolyCollection
 from matplotlib.patches import StepPatch
@@ -172,15 +173,15 @@ def _step_colour(ax: Axes, label: str) -> str:
 
 def _hline_present(ax: Axes, y: float) -> bool:
     for line in ax.get_lines():
-        ydata = line.get_ydata()
-        if len(ydata) == 2 and all(abs(v - y) < 1e-9 for v in ydata):
+        ydata = np.asarray(line.get_ydata(), dtype=float)
+        if len(ydata) == 2 and bool(np.all(np.abs(ydata - y) < 1e-9)):
             return True
     return False
 
 
 def _vline_present(ax: Axes, x: float) -> bool:
     for line in ax.get_lines():
-        xdata = line.get_xdata()
-        if len(xdata) == 2 and all(abs(v - x) < 1e-9 for v in xdata):
+        xdata = np.asarray(line.get_xdata(), dtype=float)
+        if len(xdata) == 2 and bool(np.all(np.abs(xdata - x) < 1e-9)):
             return True
     return False
