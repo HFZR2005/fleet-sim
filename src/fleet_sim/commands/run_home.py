@@ -1,11 +1,9 @@
 """One home, one day: prices, both strategies, and the day figure."""
 
-import tomllib
 from datetime import date
 from pathlib import Path
 
-from pydantic import ValidationError
-
+from fleet_sim.config_file import load_toml_model
 from fleet_sim.data.demand import HOURS_PER_SLOT, DemandProfile, FixedDemandProfile
 from fleet_sim.data.source import PriceSource
 from fleet_sim.models.home import HomeDay
@@ -18,17 +16,8 @@ from fleet_sim.viz.save import save_figure
 
 
 def load_run_home_config(path: Path) -> RunHomeConfig:
-    """Read the home config. Raises ``FileNotFoundError`` if ``path`` is missing."""
-    if not path.is_file():
-        raise FileNotFoundError(f"home config not found: {path}")
-    try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as exc:
-        raise ValueError(f"home config {path} is not valid TOML") from exc
-    try:
-        return RunHomeConfig.model_validate(raw)
-    except ValidationError as exc:
-        raise ValueError(f"home config {path} is invalid\n{exc}") from exc
+    """Read the home config."""
+    return load_toml_model(path, RunHomeConfig, "home config")
 
 
 def run_home(

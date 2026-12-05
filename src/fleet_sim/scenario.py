@@ -6,13 +6,13 @@ penetrations is a later issue. This module is the one pass over the date range.
 
 import json
 import subprocess
-import tomllib
 from datetime import date, timedelta
 from importlib.metadata import version
 from pathlib import Path
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
+from fleet_sim.config_file import load_toml_model
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.fleet.frames import frames_for_day, write_frames
@@ -31,16 +31,7 @@ _PACKAGE = "fleet-sim"
 
 def load_scenario(path: Path) -> Scenario:
     """Read a scenario TOML file."""
-    if not path.is_file():
-        raise FileNotFoundError(f"scenario not found: {path}")
-    try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as exc:
-        raise ValueError(f"scenario {path} is not valid TOML") from exc
-    try:
-        return Scenario.model_validate(raw)
-    except ValidationError as exc:
-        raise ValueError(f"scenario {path} is invalid\n{exc}") from exc
+    return load_toml_model(path, Scenario, "scenario")
 
 
 def run_scenario(

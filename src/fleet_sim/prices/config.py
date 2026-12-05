@@ -1,22 +1,22 @@
 """Calibration configuration for the price-curve pipeline.
 
-Validates ``calibration/price_curves.toml``.  Loading follows the same
-pattern as ``fleet_sim.scenario``.
+Validates ``calibration/price_curves.toml``, read through
+``fleet_sim.config_file``.
 """
 
 from __future__ import annotations
 
-import tomllib
 from datetime import date
 from pathlib import Path
 
 from pydantic import (
     BaseModel,
     ConfigDict,
-    ValidationError,
     field_validator,
     model_validator,
 )
+
+from fleet_sim.config_file import load_toml_model
 
 
 class DataConfig(BaseModel):
@@ -156,13 +156,4 @@ class CalibrationConfig(BaseModel):
 
 def load_config(path: Path) -> CalibrationConfig:
     """Read and validate ``path`` as a ``CalibrationConfig``."""
-    if not path.is_file():
-        raise FileNotFoundError(f"config not found: {path}")
-    try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as exc:
-        raise ValueError(f"invalid TOML in {path}: {exc}") from exc
-    try:
-        return CalibrationConfig.model_validate(raw)
-    except ValidationError as exc:
-        raise ValueError(f"config validation failed for {path}: {exc}") from exc
+    return load_toml_model(path, CalibrationConfig, "calibration config")
