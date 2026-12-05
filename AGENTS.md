@@ -46,15 +46,20 @@ src/fleet_sim/       Each package's __init__.py says its job. Listed bottom-up; 
                      uses only those above it (prices/ calibration is the exception).
   models/            Pydantic types shared by every package (Scenario, Schedule,
                      ScheduledDay, results, ...). extra="forbid", frozen=True, units in
-                     names. Bounded field types and SLOTS_PER_DAY in constraints.py.
+                     names. Bounded field types, SLOTS_PER_DAY and HOURS_PER_SLOT
+                     in constraints.py. What each run's metrics.json holds
+                     (*MetricsFile in results.py).
   data/              Fetch and cache external data only. PriceSource protocol
-                     (source.py), Agile prices, household demand, national series.
+                     (source.py); the fetch, cache write and cache places every
+                     loader shares (fetch.py); Agile prices, household demand,
+                     national series.
   optimise/          One home's LP/MILP (home.py) and the rule baseline (rule.py).
   network/           Transformer trees (topology.py), flow (flow.py), overload.
   fleet/             Drawing a fleet (generate.py), measuring a fleet-day (metrics.py),
                      frames for the viewer (frames.py).
-  prices/            Price curves: calibration (scripts/fit_price_curves.py) and the
-                     price response the market uses (price_inputs.py).
+  prices/            Price curves: calibration (calibration.py, run by
+                     scripts/fit_price_curves.py) and the price response the
+                     market uses (price_inputs.py).
   scheduling/        Scheduler protocol (scheduler.py); each home alone
                      (independent.py); the market equilibrium (market.py).
   experiments/       The shared day loop (pipeline.py) and the experiments on it:

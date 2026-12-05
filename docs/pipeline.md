@@ -71,6 +71,8 @@ Each package uses only the ones above it in this list, with one exception noted 
 
 The exception is the price-curve calibration in `prices/`. It weights its fitting errors by when a fleet charges, so it runs a fleet through `experiments/`. The price response the market uses does not.
 
+A topic that runs through several layers has a module of the same name in each. The market is `models/market.py` (its types), `scheduling/market.py` (the scheduler), `experiments/market.py` (the sweep), `commands/market.py` (the command) and `viz/market.py` (its figures); the network and the scenario follow the same pattern, and each `commands/run_*.py` has its view in `render/run_*.py`. So a name says what the module is about, and its package says which part of the job it does. Refer to one by both, as in `scheduling/market.py`.
+
 ## The scenario file
 
 A scenario is a TOML file in `scenarios/`. Every top-level key is required.

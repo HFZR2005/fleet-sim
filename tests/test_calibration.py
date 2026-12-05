@@ -10,11 +10,11 @@ import numpy as np
 import pytest
 
 from fleet_sim.data.settlement import settlement_periods_utc
+from fleet_sim.prices.calibration import compare, finalise
 from fleet_sim.prices.config import CalibrationConfig
 from fleet_sim.prices.dataset import PriceDataset, PriceObservation
 from fleet_sim.prices.fleet_weights import FleetCharging
 from fleet_sim.prices.parameters import Provenance, load_price_model
-from fleet_sim.prices.pipeline import compare, finalise
 from fleet_sim.stubs import StubActiveError, begin_stub_run, stub
 
 _TRAINING_YEARS = [2023, 2024]

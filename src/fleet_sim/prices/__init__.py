@@ -1,6 +1,6 @@
 """Price curves: how the wholesale price moves when a fleet adds load.
 
-Two halves. The calibration (``dataset.py`` to ``pipeline.py``, run by
+Two halves. The calibration (``dataset.py`` to ``calibration.py``, run by
 ``scripts/fit_price_curves.py``) fits and chooses the curves and writes
 ``calibration/price_curves.json``. The price response (``price_inputs.py``,
 ``response.py``) reads a chosen curve back and gives the market scheduler a
