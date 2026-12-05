@@ -128,3 +128,8 @@ def london_day_bounds_utc(day: date) -> tuple[datetime, datetime]:
             "docs/formulation.md is a 48-slot day, so this date is rejected."
         )
     return start, end
+
+
+def civil_days(start: date, end: date) -> list[date]:
+    """Every civil day from ``start`` through ``end``, both included."""
+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]

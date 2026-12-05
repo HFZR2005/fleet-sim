@@ -4,13 +4,11 @@ The intervals come from the replications. The frame file is the scenario's
 own master seed, which is the seed recorded in the metadata.
 """
 
-import json
-from datetime import date, timedelta
-from importlib.metadata import version
 from pathlib import Path
 
 from fleet_sim.commands.market import run_market_scenario
 from fleet_sim.commands.network import run_network_scenario
+from fleet_sim.commands.outputs import run_metadata, write_json
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.experiments.report import run_experiment
@@ -18,7 +16,7 @@ from fleet_sim.experiments.sweep import run_penetration_sweep
 from fleet_sim.fleet.frames import write_frames
 from fleet_sim.fleet.network import ROOT_NODE_ID
 from fleet_sim.models.frames import Frame
-from fleet_sim.models.prices import london_day_bounds_utc
+from fleet_sim.models.prices import civil_days, london_day_bounds_utc
 from fleet_sim.models.results import (
     ConfidenceInterval,
     ExperimentReport,
@@ -28,13 +26,11 @@ from fleet_sim.models.results import (
     PenetrationSweep,
     ScenarioRun,
 )
-from fleet_sim.models.scenario import RunMetadata, Scenario
+from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import RunProgress
-from fleet_sim.scenario import collect_days, git_commit, load_scenario
+from fleet_sim.scenario import collect_days, load_scenario
 from fleet_sim.viz.results import plot_diversity_day, plot_penetration_curve
 from fleet_sim.viz.save import save_figure
-
-_PACKAGE = "fleet-sim"
 
 
 def run_saved_scenario(
@@ -94,12 +90,7 @@ def run_saved_scenario(
         sweep = run_penetration_sweep(
             scenario, pool=pool, price_source=price_source, progress=progress
         )
-    metadata = RunMetadata(
-        scenario=scenario,
-        seed=scenario.seed,
-        package_version=version(_PACKAGE),
-        git_commit=git_commit(),
-    )
+    metadata = run_metadata(scenario)
     n_days = (scenario.end - scenario.start).days + 1
     if progress is not None:
         progress.task("Frames", n_days)
@@ -118,8 +109,8 @@ def run_saved_scenario(
     metadata_path = output_dir / "metadata.json"
     metrics_path = output_dir / "metrics.json"
     write_frames(frames_path, frames, metadata=metadata)
-    _write_json(metadata_path, metadata.model_dump(mode="json"))
-    _write_json(
+    write_json(metadata_path, metadata.model_dump(mode="json"))
+    write_json(
         metrics_path,
         {
             "experiment": experiment.model_dump(mode="json"),
@@ -166,10 +157,8 @@ def run_saved_scenario(
 
 
 def _reject_clock_changes(scenario: Scenario) -> None:
-    day = scenario.start
-    while day <= scenario.end:
+    for day in civil_days(scenario.start, scenario.end):
         london_day_bounds_utc(day)
-        day += timedelta(days=1)
 
 
 def _save_diversity(
@@ -181,7 +170,7 @@ def _save_diversity(
     stem: Path,
     progress: RunProgress | None,
 ) -> None:
-    dates = _dates(scenario.start, scenario.end)
+    dates = civil_days(scenario.start, scenario.end)
     day = dates[len(dates) // 2]
     one_day = scenario.model_copy(update={"start": day, "end": day})
     diverse = _import_kw(
@@ -306,16 +295,3 @@ def _root_flow(frame: Frame) -> float:
         if node.node_id == ROOT_NODE_ID:
             return node.flow_kw
     raise ValueError(f"frame at {frame.slot_start.isoformat()} has no root node")
-
-
-def _dates(start: date, end: date) -> list[date]:
-    days: list[date] = []
-    day = start
-    while day <= end:
-        days.append(day)
-        day += timedelta(days=1)
-    return days
-
-
-def _write_json(path: Path, payload: object) -> None:
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

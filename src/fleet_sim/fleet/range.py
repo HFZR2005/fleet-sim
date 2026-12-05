@@ -6,14 +6,13 @@ day is rejected the same way as a one-day price load, before any solve.
 """
 
 import statistics
-from collections.abc import Iterator
-from datetime import date, timedelta
+from datetime import date
 
 from fleet_sim.data.source import PriceSource
 from fleet_sim.fleet.metrics import fleet_metrics
 from fleet_sim.fleet.solve import solve_fleet
 from fleet_sim.models.fleet import Fleet
-from fleet_sim.models.prices import london_day_bounds_utc
+from fleet_sim.models.prices import civil_days, london_day_bounds_utc
 from fleet_sim.models.results import DayReport, FleetRange, Spread
 from fleet_sim.progress import RunProgress
 
@@ -33,7 +32,7 @@ def run_fleet_days(
     reports: list[DayReport] = []
     if progress is not None:
         progress.task("Days", (end - start).days + 1)
-    for day in _days(start, end):
+    for day in civil_days(start, end):
         if progress is not None:
             progress.detail(day.isoformat())
         london_day_bounds_utc(day)
@@ -71,13 +70,6 @@ def run_fleet_days(
             [report.metrics.savings_per_home_pence for report in reports]
         ),
     )
-
-
-def _days(start: date, end: date) -> Iterator[date]:
-    day = start
-    while day <= end:
-        yield day
-        day += timedelta(days=1)
 
 
 def _spread(values: list[float]) -> Spread:

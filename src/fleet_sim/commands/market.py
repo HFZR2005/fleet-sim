@@ -10,21 +10,28 @@ day's price inputs are built once per price model and shared by every
 replication. See ``docs/architecture.md``, Fleet in the loop.
 """
 
-import json
 import time
 from dataclasses import dataclass
-from datetime import date, timedelta
-from importlib.metadata import version
+from datetime import date
 from pathlib import Path
 from typing import Literal, NamedTuple
 
+from fleet_sim.commands.outputs import run_metadata, write_json
 from fleet_sim.data.households import HouseholdDemandPool
-from fleet_sim.experiments.report import replication_seed, t_interval
+from fleet_sim.experiments.report import (
+    replication_seed,
+    require_replications,
+    t_interval,
+)
 from fleet_sim.fleet.frames import frames_for_day, write_frames
 from fleet_sim.fleet.generate import generate_fleet, with_demand
 from fleet_sim.fleet.market import market_metrics, solve_market_day
 from fleet_sim.fleet.network import Network
-from fleet_sim.fleet.overload import day_overload, summarise_replication
+from fleet_sim.fleet.overload import (
+    OVERLOAD_METRICS,
+    day_overload,
+    summarise_replication,
+)
 from fleet_sim.fleet.price_inputs import day_price_inputs
 from fleet_sim.fleet.topology import assign_transformers, build_topology
 from fleet_sim.models.fleet import Fleet, FleetDay
@@ -40,6 +47,7 @@ from fleet_sim.models.network import (
     NetworkSpec,
     ReplicationOverload,
 )
+from fleet_sim.models.prices import civil_days
 from fleet_sim.models.results import (
     MarketLevelResult,
     MarketSweep,
@@ -47,12 +55,11 @@ from fleet_sim.models.results import (
     PairedDifference,
     ScenarioRun,
 )
-from fleet_sim.models.scenario import RunMetadata, Scenario
+from fleet_sim.models.scenario import Scenario
 from fleet_sim.prices.config import load_config
 from fleet_sim.prices.parameters import load_price_model
 from fleet_sim.progress import RunProgress
 from fleet_sim.random_streams import RandomStreams
-from fleet_sim.scenario import git_commit
 from fleet_sim.stubs import active_stubs, begin_stub_run, require_no_stubs
 from fleet_sim.viz.market import (
     plot_added_load,
@@ -62,18 +69,10 @@ from fleet_sim.viz.market import (
 )
 from fleet_sim.viz.save import save_figure
 
-_PACKAGE = "fleet-sim"
 _CALIBRATION = Path("calibration/price_curves.toml")
 
 Allocation = Literal["joint", "replanned"]
 _GROUPS = ("market", "joint", "replanned")
-_OVERLOAD_METRICS = (
-    "transformers_overloaded_share",
-    "mean_peak_utilisation",
-    "worst_peak_utilisation",
-    "total_overload_energy_kwh",
-    "hidden_overload_share",
-)
 _MARKET_METRICS = (
     "peak_added_load_gw",
     "peak_added_load_hour",
@@ -124,10 +123,7 @@ def run_market_scenario(
     if scenario.market is None:
         raise ValueError("a market scenario needs a [market] section")
     assert scenario.network is not None  # Scenario requires it with [market]
-    if scenario.replications < 2:
-        raise ValueError(
-            f"a t-interval needs at least 2 replications (got {scenario.replications})"
-        )
+    require_replications(scenario.replications)
     started = time.perf_counter()
     begin_stub_run()
     settings = scenario.market
@@ -138,7 +134,7 @@ def run_market_scenario(
     rhos = scenario.network.rho_levels()
     models = settings.price_models()
     headline = (rhos[0], max(penetrations))
-    dates = _dates(scenario.start, scenario.end)
+    dates = civil_days(scenario.start, scenario.end)
     calibration = load_config(_CALIBRATION)
     price_cache = Path(calibration.data.cache_dir) if cache_dir is None else cache_dir
     inputs = {
@@ -175,8 +171,8 @@ def run_market_scenario(
         point: _Samples(
             values={
                 "market": {name: [] for name in _MARKET_METRICS},
-                "joint": {name: [] for name in _OVERLOAD_METRICS},
-                "replanned": {name: [] for name in _OVERLOAD_METRICS},
+                "joint": {name: [] for name in OVERLOAD_METRICS},
+                "replanned": {name: [] for name in OVERLOAD_METRICS},
             },
             net_power_kw=[],
             diagnostics=[],
@@ -256,22 +252,15 @@ def run_market_scenario(
     if release:
         require_no_stubs()
     output_dir.mkdir(parents=True, exist_ok=True)
-    metadata = RunMetadata(
-        scenario=scenario,
-        seed=scenario.seed,
-        package_version=version(_PACKAGE),
-        git_commit=git_commit(),
-    )
+    metadata = run_metadata(scenario)
     frames_path = output_dir / "frames.json"
     metadata_path = output_dir / "metadata.json"
     metrics_path = output_dir / "metrics.json"
     diagnostics_path = output_dir / "diagnostics.json"
     write_frames(frames_path, frames, metadata=metadata)
-    _write_json(metadata_path, metadata.model_dump(mode="json"))
-    _write_json(
-        diagnostics_path, [record.model_dump(mode="json") for record in records]
-    )
-    _write_json(
+    write_json(metadata_path, metadata.model_dump(mode="json"))
+    write_json(diagnostics_path, [record.model_dump(mode="json") for record in records])
+    write_json(
         metrics_path,
         {"stubs": active_stubs(), "market": sweep.model_dump(mode="json")},
     )
@@ -344,7 +333,7 @@ def _record(samples: _Samples, spec: NetworkSpec, days: list[MarketDay]) -> None
     for name in _MARKET_METRICS:
         samples.values["market"][name].append(float(getattr(metrics, name)))
     for allocation, overload in overloads.items():
-        for name in _OVERLOAD_METRICS:
+        for name in OVERLOAD_METRICS:
             samples.values[allocation][name].append(float(getattr(overload, name)))
     samples.net_power_kw.append(metrics.net_power_per_battery_home_kw)
     samples.diagnostics.extend(day.diagnostics for day in days)
@@ -439,16 +428,3 @@ def _worst(items: list[EquilibriumDiagnostics]) -> EquilibriumDiagnostics:
         replanned_load_difference_gw=max(d.replanned_load_difference_gw for d in items),
         out_of_range_slots=sum(d.out_of_range_slots for d in items),
     )
-
-
-def _dates(start: date, end: date) -> list[date]:
-    days: list[date] = []
-    day = start
-    while day <= end:
-        days.append(day)
-        day += timedelta(days=1)
-    return days
-
-
-def _write_json(path: Path, payload: object) -> None:
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

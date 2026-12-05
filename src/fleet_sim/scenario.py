@@ -4,8 +4,6 @@
 and the ``run-scenario`` command repeat it across seeds and penetrations.
 """
 
-import subprocess
-from datetime import date, timedelta
 from pathlib import Path
 
 from fleet_sim.config_file import load_toml_model
@@ -17,7 +15,7 @@ from fleet_sim.fleet.metrics import fleet_metrics
 from fleet_sim.fleet.solve import solve_fleet
 from fleet_sim.models.demand import DemandFallback
 from fleet_sim.models.frames import Frame
-from fleet_sim.models.prices import london_day_bounds_utc
+from fleet_sim.models.prices import civil_days, london_day_bounds_utc
 from fleet_sim.models.results import DayMetrics
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import RunProgress
@@ -60,7 +58,7 @@ def collect_days(
     days: list[DayMetrics] = []
     fallbacks: list[DemandFallback] = []
     frames: list[Frame] = []
-    for day in _days(scenario.start, scenario.end):
+    for day in civil_days(scenario.start, scenario.end):
         if progress is not None:
             progress.detail(_unit(label, day.isoformat()))
         london_day_bounds_utc(day)
@@ -84,25 +82,3 @@ def _unit(label: str, day: str) -> str:
     if label:
         return f"{label}, {day}"
     return day
-
-
-def git_commit() -> str:
-    """The current commit, or ``unknown`` when git cannot say."""
-    try:
-        output = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"],
-            text=True,
-            stderr=subprocess.DEVNULL,
-        )
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return "unknown"
-    return output.strip()
-
-
-def _days(start: date, end: date) -> list[date]:
-    days: list[date] = []
-    day = start
-    while day <= end:
-        days.append(day)
-        day += timedelta(days=1)
-    return days

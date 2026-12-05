@@ -54,6 +54,18 @@ def replication_seed(master: int, index: int) -> int:
     return int(word[0])
 
 
+def require_replications(replications: int) -> None:
+    """Refuse, before any solve, a run too short for a t-interval.
+
+    ``t_interval`` needs two samples; checking first saves a long run that
+    could only fail at the end.
+    """
+    if replications < 2:
+        raise ValueError(
+            f"a t-interval needs at least 2 replications (got {replications})"
+        )
+
+
 def t_interval(
     samples: Sequence[float], *, level: float = _LEVEL
 ) -> ConfidenceInterval:
@@ -93,10 +105,7 @@ def run_experiment(
     Each replication's sample is the mean of that metric over the date
     range. Those means are the independent samples.
     """
-    if scenario.replications < 2:
-        raise ValueError(
-            f"a t-interval needs at least 2 replications (got {scenario.replications})"
-        )
+    require_replications(scenario.replications)
     levels = scenario.penetration_levels()
     if len(levels) != 1:
         raise ValueError(

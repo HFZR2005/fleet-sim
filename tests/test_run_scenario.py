@@ -7,9 +7,10 @@ from pathlib import Path
 
 from typer.testing import Result
 
+from fleet_sim.commands.outputs import git_commit
 from fleet_sim.fleet.frames import read_frames
 from fleet_sim.models.scenario import RunMetadata
-from fleet_sim.scenario import git_commit, load_scenario
+from fleet_sim.scenario import load_scenario
 
 _ROOT = Path(__file__).parents[1]
 _PRICES = _ROOT / "tests" / "fixtures" / "agile_import_c_2024-06-15.json"

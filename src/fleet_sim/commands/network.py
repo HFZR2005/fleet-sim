@@ -4,22 +4,30 @@ The figure is a stub. The summary across replications is the same t-interval
 as any other metric.
 """
 
-import json
-from datetime import date, timedelta
-from importlib.metadata import version
+from datetime import date
 from pathlib import Path
 
+from fleet_sim.commands.outputs import run_metadata, write_json
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
-from fleet_sim.experiments.report import replication_seed, t_interval
+from fleet_sim.experiments.report import (
+    replication_seed,
+    require_replications,
+    t_interval,
+)
 from fleet_sim.fleet.frames import frames_for_day, write_frames
 from fleet_sim.fleet.generate import generate_fleet, mean_fleet, with_demand
 from fleet_sim.fleet.network import Network
-from fleet_sim.fleet.overload import day_overload, summarise_replication
+from fleet_sim.fleet.overload import (
+    OVERLOAD_METRICS,
+    day_overload,
+    summarise_replication,
+)
 from fleet_sim.fleet.solve import solve_fleet
 from fleet_sim.fleet.topology import assign_transformers, build_topology
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.network import HomeProfile, NetworkSpec, ReplicationOverload
+from fleet_sim.models.prices import civil_days
 from fleet_sim.models.results import (
     MetricEstimate,
     NetworkLevelResult,
@@ -27,10 +35,9 @@ from fleet_sim.models.results import (
     PairedDifference,
     ScenarioRun,
 )
-from fleet_sim.models.scenario import RunMetadata, Scenario
+from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import RunProgress
 from fleet_sim.random_streams import RandomStreams
-from fleet_sim.scenario import git_commit
 from fleet_sim.stubs import active_stubs, begin_stub_run, require_no_stubs
 from fleet_sim.viz.network import (
     OverloadSeries,
@@ -42,14 +49,6 @@ from fleet_sim.viz.network import (
 )
 from fleet_sim.viz.save import save_figure
 
-_PACKAGE = "fleet-sim"
-_METRICS = (
-    "transformers_overloaded_share",
-    "mean_peak_utilisation",
-    "worst_peak_utilisation",
-    "total_overload_energy_kwh",
-    "hidden_overload_share",
-)
 _CROSSING_METRIC = "transformers_overloaded_share"
 
 
@@ -71,15 +70,12 @@ def run_network_scenario(
     """
     if scenario.network is None:
         raise ValueError("a network scenario needs a [network] section")
-    if scenario.replications < 2:
-        raise ValueError(
-            f"a t-interval needs at least 2 replications (got {scenario.replications})"
-        )
+    require_replications(scenario.replications)
     begin_stub_run()
     settings = scenario.network
     rho = settings.rho_levels()[0]
     penetrations = scenario.penetration_levels()
-    dates = _dates(scenario.start, scenario.end)
+    dates = civil_days(scenario.start, scenario.end)
     n_passes = len(penetrations) * 2  # with + without batteries
     if progress is not None:
         progress.task("Network", scenario.replications * n_passes * len(dates))
@@ -90,8 +86,8 @@ def run_network_scenario(
     # samples[penetration]["with"|"without"][metric][replication]
     samples: dict[float, dict[str, dict[str, list[float]]]] = {
         p: {
-            "with": {name: [] for name in _METRICS},
-            "without": {name: [] for name in _METRICS},
+            "with": {name: [] for name in OVERLOAD_METRICS},
+            "without": {name: [] for name in OVERLOAD_METRICS},
         }
         for p in penetrations
     }
@@ -118,7 +114,7 @@ def run_network_scenario(
                 collect_frames=(index == 0 and penetration == penetrations[-1]),
                 frame_sink=frame_source,
             )
-            for name in _METRICS:
+            for name in OVERLOAD_METRICS:
                 samples[penetration]["with"][name].append(float(getattr(summary, name)))
             if no_battery is None:
                 no_battery = _run_one_replication(
@@ -141,7 +137,7 @@ def run_network_scenario(
                 if progress is not None:
                     for _ in dates:
                         progress.advance()
-            for name in _METRICS:
+            for name in OVERLOAD_METRICS:
                 samples[penetration]["without"][name].append(
                     float(getattr(no_battery, name))
                 )
@@ -152,18 +148,13 @@ def run_network_scenario(
     if release:
         require_no_stubs()
     output_dir.mkdir(parents=True, exist_ok=True)
-    metadata = RunMetadata(
-        scenario=scenario,
-        seed=scenario.seed,
-        package_version=version(_PACKAGE),
-        git_commit=git_commit(),
-    )
+    metadata = run_metadata(scenario)
     frames_path = output_dir / "frames.json"
     metadata_path = output_dir / "metadata.json"
     metrics_path = output_dir / "metrics.json"
     write_frames(frames_path, frame_source, metadata=metadata)
-    _write_json(metadata_path, metadata.model_dump(mode="json"))
-    _write_json(
+    write_json(metadata_path, metadata.model_dump(mode="json"))
+    write_json(
         metrics_path,
         {
             "stubs": active_stubs(),
@@ -288,13 +279,13 @@ def _build_levels(
     for p in penetrations:
         with_metrics = [
             MetricEstimate(metric=name, interval=t_interval(samples[p]["with"][name]))
-            for name in _METRICS
+            for name in OVERLOAD_METRICS
         ]
         without_metrics = [
             MetricEstimate(
                 metric=name, interval=t_interval(samples[p]["without"][name])
             )
-            for name in _METRICS
+            for name in OVERLOAD_METRICS
         ]
         paired = [
             PairedDifference(
@@ -312,7 +303,7 @@ def _build_levels(
                     ]
                 ),
             )
-            for name in _METRICS
+            for name in OVERLOAD_METRICS
         ]
         levels.append(
             NetworkLevelResult(
@@ -366,16 +357,3 @@ def _metric_band(
         if item.metric == name:
             return (item.interval.mean, item.interval.low, item.interval.high)
     raise ValueError(f"no metric named {name}")
-
-
-def _dates(start: date, end: date) -> list[date]:
-    days: list[date] = []
-    day = start
-    while day <= end:
-        days.append(day)
-        day += timedelta(days=1)
-    return days
-
-
-def _write_json(path: Path, payload: object) -> None:
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

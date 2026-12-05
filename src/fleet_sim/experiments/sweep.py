@@ -7,7 +7,11 @@ such as ``scenarios/penetration-sweep.toml``.
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.experiments.report import _means as _replication_means
-from fleet_sim.experiments.report import replication_seed, t_interval
+from fleet_sim.experiments.report import (
+    replication_seed,
+    require_replications,
+    t_interval,
+)
 from fleet_sim.models.results import (
     LevelResult,
     MetricEstimate,
@@ -57,10 +61,7 @@ def run_penetration_sweep(
     mode is the scenario's. The no-battery peak is the peak of summed demand
     on that same run.
     """
-    if scenario.replications < 2:
-        raise ValueError(
-            f"a t-interval needs at least 2 replications (got {scenario.replications})"
-        )
+    require_replications(scenario.replications)
     penetrations = scenario.penetration_levels()
     seeds = [
         replication_seed(scenario.seed, index) for index in range(scenario.replications)
