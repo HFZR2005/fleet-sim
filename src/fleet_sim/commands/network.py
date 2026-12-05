@@ -7,7 +7,7 @@ from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.experiments.network import run_network_experiment
 from fleet_sim.fleet.frames import write_frames
-from fleet_sim.models.results import ScenarioRun, find_metric
+from fleet_sim.models.results import NetworkRun, find_metric
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.stubs import active_stubs, begin_stub_run, require_no_stubs
@@ -30,7 +30,7 @@ def run_network_scenario(
     output_dir: Path,
     progress: RunProgress = NO_PROGRESS,
     release: bool = False,
-) -> ScenarioRun:
+) -> NetworkRun:
     """Run ``scenario`` once the ``[network]`` section is present.
 
     When the scenario names more than one penetration level, each level is
@@ -91,25 +91,22 @@ def run_network_scenario(
     util_data = read_utilisation_distribution(frames_path)
     save_figure(plot_utilisation_distribution(util_data), utilisation_dist_path)
 
-    return ScenarioRun(
+    return NetworkRun(
         n_homes=scenario.n_homes,
         region=scenario.region,
         start=scenario.start,
         end=scenario.end,
         replications=scenario.replications,
         mode=scenario.mode,
-        penetration=highest.penetration,
-        metrics=highest.metrics,
-        without_batteries=highest.without_batteries,
-        diversity=[],
-        battery=highest.battery_effect,
-        levels=[],
-        crossing=None,
         frames_path=frames_path,
         metadata_path=metadata_path,
         metrics_path=metrics_path,
-        stubs=active_stubs(),
+        penetration=highest.penetration,
+        metrics=highest.metrics,
+        without_batteries=highest.without_batteries,
+        battery=highest.battery_effect,
+        levels=levels,
+        crossing=experiment.crossing,
         overload_figure=overload_curve_path,
-        network_levels=levels,
-        overload_crossing=experiment.crossing,
+        stubs=active_stubs(),
     )

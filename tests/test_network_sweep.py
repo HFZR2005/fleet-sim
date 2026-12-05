@@ -85,17 +85,17 @@ def test_a_two_level_network_sweep_reports_intervals_and_a_crossing(
         output_dir=output,
     )
 
-    assert [level.penetration for level in result.network_levels] == [0.0, 1.0]
-    for level in result.network_levels:
+    assert [level.penetration for level in result.levels] == [0.0, 1.0]
+    for level in result.levels:
         assert len(level.metrics) == len(_METRICS)
         assert len(level.without_batteries) == len(_METRICS)
         assert len(level.battery_effect) == len(_METRICS)
         for m in level.metrics:
             assert m.interval.replications == 2
 
-    assert result.overload_crossing is not None
-    assert result.overload_crossing.metric == "transformers_overloaded_share"
-    assert len(result.overload_crossing.per_replication) == 2
+    assert result.crossing is not None
+    assert result.crossing.metric == "transformers_overloaded_share"
+    assert len(result.crossing.per_replication) == 2
 
 
 def test_without_battery_metrics_are_identical_across_penetrations(
@@ -118,10 +118,10 @@ def test_without_battery_metrics_are_identical_across_penetrations(
         output_dir=output,
     )
 
-    assert len(result.network_levels) == 2
+    assert len(result.levels) == 2
     for m0, m1 in zip(
-        result.network_levels[0].without_batteries,
-        result.network_levels[1].without_batteries,
+        result.levels[0].without_batteries,
+        result.levels[1].without_batteries,
         strict=True,
     ):
         assert m0.interval.mean == pytest.approx(m1.interval.mean)
@@ -142,7 +142,7 @@ def test_paired_difference_is_with_minus_without(tmp_path: Path) -> None:
         output_dir=output,
     )
 
-    level_0 = result.network_levels[0]
+    level_0 = result.levels[0]
     for diff in level_0.battery_effect:
         assert diff.interval.mean == pytest.approx(0.0, abs=1e-6)
 
@@ -238,5 +238,5 @@ def test_single_penetration_returns_no_crossing(tmp_path: Path) -> None:
         output_dir=output,
     )
 
-    assert result.overload_crossing is None
-    assert len(result.network_levels) == 1
+    assert result.crossing is None
+    assert len(result.levels) == 1

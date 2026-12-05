@@ -9,7 +9,7 @@ from fleet_sim.commands.outputs import run_metadata, write_json
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.experiments.market import run_market_experiment
 from fleet_sim.fleet.frames import write_frames
-from fleet_sim.models.results import ScenarioRun
+from fleet_sim.models.results import MarketRun
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.prices.config import load_config
 from fleet_sim.progress import NO_PROGRESS, RunProgress
@@ -32,7 +32,7 @@ def run_market_scenario(
     cache_dir: Path | None = None,
     progress: RunProgress = NO_PROGRESS,
     release: bool = False,
-) -> ScenarioRun:
+) -> MarketRun:
     """Run ``scenario`` with its ``[market]`` and ``[network]`` sections.
 
     ``cache_dir`` holds the price-curve inputs (Agile rates, residual load,
@@ -77,25 +77,18 @@ def run_market_scenario(
     save_figure(plot_added_load(saved), figures[0])
     save_figure(plot_saving_by_model(saved), figures[1])
     save_figure(plot_overload_by_penetration(saved), figures[2])
-    return ScenarioRun(
+    return MarketRun(
         n_homes=scenario.n_homes,
         region=scenario.region,
         start=scenario.start,
         end=scenario.end,
         replications=scenario.replications,
         mode=scenario.mode,
-        penetration=sweep.headline_penetration,
-        metrics=[],
-        without_batteries=[],
-        diversity=[],
-        battery=[],
-        levels=[],
-        crossing=None,
         frames_path=frames_path,
         metadata_path=metadata_path,
         metrics_path=metrics_path,
-        market=sweep,
-        market_figures=figures,
+        sweep=sweep,
         diagnostics_path=diagnostics_path,
+        figures=figures,
         stubs=active_stubs(),
     )

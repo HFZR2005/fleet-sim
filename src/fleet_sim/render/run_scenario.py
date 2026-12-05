@@ -1,6 +1,5 @@
 """Rich view of a ``run-scenario`` result."""
 
-from collections.abc import Sequence
 from pathlib import Path
 
 from rich.console import Console, Group
@@ -9,10 +8,14 @@ from rich.text import Text
 
 from fleet_sim.models.results import (
     ConfidenceInterval,
+    MarketRun,
     MarketSweep,
     MetricEstimate,
+    NetworkRun,
     PairedDifference,
+    PlainRun,
     ScenarioRun,
+    find_metric,
 )
 
 _LABELS = {
@@ -42,31 +45,48 @@ _MARKET_LABELS = {
 
 def run_scenario_view(result: ScenarioRun) -> Group:
     """Each metric's interval, then the files the run wrote."""
-    prefix = "STUB " if result.stubs else ""
+    stubs = [] if isinstance(result, PlainRun) else result.stubs
+    prefix = "STUB " if stubs else ""
     heading = Text(
         f"{prefix}{result.n_homes} homes, region {result.region}, "
         f"{result.start.isoformat()} to {result.end.isoformat()}, "
         f"{result.replications} replications, {result.mode}"
     )
     blocks: list[Table | Text] = [heading]
-    if result.metrics:
-        title = "STUB overload" if result.stubs else "Scenario"
-        blocks.append(_metric_table(title, result.metrics))
-    if result.without_batteries:
-        blocks.append(_metric_table("Without batteries", result.without_batteries))
-    if result.diversity:
-        blocks.append(_difference_table("Diverse minus identical", result.diversity))
-    if result.battery:
-        blocks.append(_difference_table("With batteries minus without", result.battery))
-    if len(result.levels) > 1:
-        blocks.append(_penetration_table(result))
-    if len(result.network_levels) > 1:
-        blocks.append(_network_penetration_table(result))
-    if result.market is not None:
-        blocks.extend(_market_blocks(result.market, stubbed=bool(result.stubs)))
-    if result.stubs:
+    figures: list[tuple[str, Path]]
+    match result:
+        case PlainRun():
+            blocks.append(_metric_table("Scenario", result.metrics))
+            blocks.append(_metric_table("Without batteries", result.without_batteries))
+            blocks.append(
+                _difference_table("Diverse minus identical", result.diversity)
+            )
+            blocks.append(
+                _difference_table("With batteries minus without", result.battery)
+            )
+            if len(result.levels) > 1:
+                blocks.append(_penetration_table(result))
+            figures = [
+                ("Diversity figure", result.diversity_figure),
+                ("Penetration figure", result.penetration_figure),
+            ]
+        case NetworkRun():
+            title = "STUB overload" if stubs else "Scenario"
+            blocks.append(_metric_table(title, result.metrics))
+            blocks.append(_metric_table("Without batteries", result.without_batteries))
+            blocks.append(
+                _difference_table("With batteries minus without", result.battery)
+            )
+            if len(result.levels) > 1:
+                blocks.append(_network_penetration_table(result))
+            figures = [("Overload figure", result.overload_figure)]
+        case MarketRun():
+            blocks.extend(_market_blocks(result.sweep, stubbed=bool(stubs)))
+            figures = [("Diagnostics", result.diagnostics_path)]
+            figures += [("Market figure", figure) for figure in result.figures]
+    if stubs:
         listed = Text("Active stubs", style="bold")
-        listed.append("\n" + "\n".join(result.stubs))
+        listed.append("\n" + "\n".join(stubs))
         blocks.append(listed)
     blocks.extend(
         [
@@ -75,16 +95,7 @@ def run_scenario_view(result: ScenarioRun) -> Group:
             _path_line("Metrics", result.metrics_path),
         ]
     )
-    if result.diversity_figure is not None:
-        blocks.append(_path_line("Diversity figure", result.diversity_figure))
-    if result.penetration_figure is not None:
-        blocks.append(_path_line("Penetration figure", result.penetration_figure))
-    if result.overload_figure is not None:
-        blocks.append(_path_line("Overload figure", result.overload_figure))
-    if result.diagnostics_path is not None:
-        blocks.append(_path_line("Diagnostics", result.diagnostics_path))
-    for figure in result.market_figures:
-        blocks.append(_path_line("Market figure", figure))
+    blocks.extend(_path_line(label, path) for label, path in figures)
     return Group(*blocks)
 
 
@@ -134,16 +145,19 @@ def _market_blocks(sweep: MarketSweep, *, stubbed: bool) -> list[Table | Text]:
             f"{level.national_batteries / 1e6:g}",
             f"{100 * level.penetration:.0f}%",
         )
-        values = {m.metric: m.interval for m in level.market}
-        changes = {m.metric: m.interval for m in level.market_change}
-        market.add_row(*point, *(_ci(values.get(name)) for name in _MARKET_LABELS))
-        change.add_row(*point, *(_ci(changes.get(name)) for name in _MARKET_LABELS))
+        market.add_row(
+            *point, *(_ci(find_metric(level.market, name)) for name in _MARKET_LABELS)
+        )
+        change.add_row(
+            *point,
+            *(_ci(find_metric(level.market_change, name)) for name in _MARKET_LABELS),
+        )
         overload.add_row(
             *point,
-            _ci(_find(level.joint_overload, _OVERLOADED)),
-            _ci(_find(level.joint_overload_change, _OVERLOADED)),
-            _ci(_find(level.replanned_overload, _OVERLOADED)),
-            _ci(_find(level.replanned_overload_change, _OVERLOADED)),
+            _ci(find_metric(level.joint_overload, _OVERLOADED)),
+            _ci(find_metric(level.joint_overload_change, _OVERLOADED)),
+            _ci(find_metric(level.replanned_overload, _OVERLOADED)),
+            _ci(find_metric(level.replanned_overload_change, _OVERLOADED)),
         )
         d = level.diagnostics
         diagnostics.add_row(
@@ -175,12 +189,6 @@ def _point_columns(table: Table) -> None:
         table.add_column(heading)
 
 
-def _find(
-    rows: Sequence[MetricEstimate | PairedDifference], name: str
-) -> ConfidenceInterval | None:
-    return next((row.interval for row in rows if row.metric == name), None)
-
-
 def _metric_table(title: str, rows: list[MetricEstimate]) -> Table:
     table = Table(title=title)
     table.add_column("Measure")
@@ -203,42 +211,38 @@ def _difference_table(title: str, rows: list[PairedDifference]) -> Table:
     return table
 
 
-def _penetration_table(result: ScenarioRun) -> Table:
+def _penetration_table(result: PlainRun) -> Table:
     table = Table(title="Penetration")
     table.add_column("Penetration")
     table.add_column("Peak demand (kW)", justify="right")
     table.add_column("Low", justify="right")
     table.add_column("High", justify="right")
     for level in result.levels:
-        interval = next(
-            row.interval for row in level.metrics if row.metric == "peak_demand_kw"
-        )
+        interval = find_metric(level.metrics, "peak_demand_kw").interval
         table.add_row(f"{100 * level.penetration:.0f}%", *_bounds(interval))
     return table
 
 
-def _network_penetration_table(result: ScenarioRun) -> Table:
+def _network_penetration_table(result: NetworkRun) -> Table:
     table = Table(title="Network overload by penetration")
     table.add_column("Penetration")
     table.add_column("Overloaded share", justify="right")
     table.add_column("Mean utilisation", justify="right")
     table.add_column("Overload energy (kWh)", justify="right")
     table.add_column("Hidden share", justify="right")
-    for level in result.network_levels:
-        by_name = {m.metric: m.interval for m in level.metrics}
+    for level in result.levels:
         table.add_row(
             f"{100 * level.penetration:.0f}%",
-            _ci(by_name.get("transformers_overloaded_share")),
-            _ci(by_name.get("mean_peak_utilisation")),
-            _ci(by_name.get("total_overload_energy_kwh")),
-            _ci(by_name.get("hidden_overload_share")),
+            _ci(find_metric(level.metrics, "transformers_overloaded_share")),
+            _ci(find_metric(level.metrics, "mean_peak_utilisation")),
+            _ci(find_metric(level.metrics, "total_overload_energy_kwh")),
+            _ci(find_metric(level.metrics, "hidden_overload_share")),
         )
     return table
 
 
-def _ci(interval: ConfidenceInterval | None) -> str:
-    if interval is None:
-        return ""
+def _ci(row: MetricEstimate | PairedDifference) -> str:
+    interval = row.interval
     return f"{interval.mean:.2f} ({interval.low:.2f}–{interval.high:.2f})"
 
 

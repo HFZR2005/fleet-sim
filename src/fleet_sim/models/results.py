@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 from fleet_sim.models.fleet import FleetDay
 from fleet_sim.models.frames import Frame
@@ -341,8 +341,8 @@ class MarketExperiment(BaseModel):
     frames: list[Frame]
 
 
-class ScenarioRun(BaseModel):
-    """What ``run-scenario`` printed and where it wrote."""
+class RunSummary(BaseModel):
+    """What every kind of ``run-scenario`` run reports: its scenario and files."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -352,6 +352,18 @@ class ScenarioRun(BaseModel):
     end: date
     replications: int
     mode: str
+    frames_path: Path
+    metadata_path: Path
+    metrics_path: Path
+
+
+class PlainRun(RunSummary):
+    """A scenario with neither ``[network]`` nor ``[market]``.
+
+    The intervals are the experiment at ``penetration``, the highest level;
+    ``levels`` and ``crossing`` come from the sweep when there is one.
+    """
+
     penetration: float
     metrics: list[MetricEstimate]
     without_batteries: list[MetricEstimate]
@@ -359,18 +371,37 @@ class ScenarioRun(BaseModel):
     battery: list[PairedDifference]
     levels: list[LevelResult]
     crossing: PeakCrossing | None
-    frames_path: Path
-    metadata_path: Path
-    metrics_path: Path
-    diversity_figure: Path | None = None
-    penetration_figure: Path | None = None
-    overload_figure: Path | None = None
-    network_levels: list[NetworkLevelResult] = Field(default_factory=list)
-    overload_crossing: OverloadCrossing | None = None
-    market: MarketSweep | None = None
-    market_figures: list[Path] = Field(default_factory=list)
-    diagnostics_path: Path | None = None
-    stubs: list[str] = Field(default_factory=list)
+    diversity_figure: Path
+    penetration_figure: Path
+
+
+class NetworkRun(RunSummary):
+    """A ``[network]`` scenario: overload at each penetration.
+
+    ``metrics``, ``without_batteries`` and ``battery`` are the highest level's.
+    """
+
+    penetration: float
+    metrics: list[MetricEstimate]
+    without_batteries: list[MetricEstimate]
+    battery: list[PairedDifference]
+    levels: list[NetworkLevelResult]
+    crossing: OverloadCrossing | None
+    overload_figure: Path
+    stubs: list[str]
+
+
+class MarketRun(RunSummary):
+    """A ``[market]`` scenario: the sweep, its diagnostics file and figures."""
+
+    sweep: MarketSweep
+    diagnostics_path: Path
+    figures: list[Path]
+    stubs: list[str]
+
+
+type ScenarioRun = PlainRun | NetworkRun | MarketRun
+"""What ``run-scenario`` returns, one type per kind of scenario."""
 
 
 def find_metric[T: MetricEstimate | PairedDifference](

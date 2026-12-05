@@ -54,14 +54,17 @@ src/fleet_sim/
                    turn residual load into a price (driven by scripts/fit_price_curves.py).
   commands/        One module per CLI command. Thin orchestrators that load config,
                    call domain logic, and return a result for the render layer.
-                   outputs.py writes the metadata every scenario run saves.
+                   run_scenario.py hands a scenario to plain.py, network.py or
+                   market.py by its sections; outputs.py writes the metadata
+                   every scenario run saves.
   fleet/           Fleet generation (generate.py), home solving (solve.py), network
                    aggregation (network.py), topology (topology.py), overload metrics,
                    market feedback (market.py), frames for the viewer (frames.py).
   optimise/        Home-level LP/MILP solver (home.py) and rule-based fallback (rule.py).
   coordination/    Fleet coordination strategies (currently empty, milestone 5).
   experiments/     Scenario loading and the one-pass solve (scenario.py), replications
-                   and t-intervals (report.py), penetration sweep (sweep.py).
+                   and t-intervals (report.py), penetration sweep (sweep.py), and
+                   the [network] and [market] experiments (network.py, market.py).
   render/          Rich console output for each command.
   viz/             Matplotlib figures. apply_style() and style_axes() from style.py,
                    save_figure(fig, stem) from save.py writes SVG + PNG.
