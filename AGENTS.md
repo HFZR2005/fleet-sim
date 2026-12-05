@@ -96,6 +96,7 @@ When exploring how the codebase does something, start with these files rather th
 
 - Python 3.12, `src/` layout, managed with `uv`.
 - Data crossing a module boundary goes through a Pydantic model (e.g. `BatterySpec`, `PriceSeries`, `Schedule`). Do not pass raw dicts or bare arrays between modules.
+- `load_` gets an input: external data through its cache, or a file a person writes (a scenario, a config). `read_` reads back a file a run wrote (frames, metrics, an evaluation).
 - Units go in names: `capacity_kwh`, `max_charge_kw`, `price_p_per_kwh`. A slot is 30 minutes, so energy per slot is `power_kw * 0.5`.
 - Fractions, not percentages: state of charge and efficiencies are in [0, 1]. Validate this.
 - Any function implementing an equation states that equation in its docstring and references the section of `docs/formulation.md`.
