@@ -10,12 +10,14 @@ import math
 from collections.abc import Sequence
 
 import numpy as np
+from pydantic import BaseModel
 from scipy.stats import t
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.experiments.scenario import collect_days
 from fleet_sim.models.results import (
+    ComparisonName,
     ConfidenceInterval,
     DayMetrics,
     ExperimentReport,
@@ -90,6 +92,51 @@ def t_interval(
         high=mean + half,
         replications=count,
     )
+
+
+def estimates(
+    samples: Sequence[BaseModel], metrics: Sequence[str]
+) -> list[MetricEstimate]:
+    """A t-interval for each of ``metrics``, over one sample per replication."""
+    return [
+        MetricEstimate(metric=name, interval=t_interval(_column(samples, name)))
+        for name in metrics
+    ]
+
+
+def paired_differences(
+    left: Sequence[BaseModel],
+    right: Sequence[BaseModel],
+    metrics: Sequence[str],
+    *,
+    left_label: ComparisonName,
+    right_label: ComparisonName,
+) -> list[PairedDifference]:
+    """A t-interval for left minus right in each metric, replication by replication.
+
+    ``left[i]`` and ``right[i]`` come from the same replication seed, so the
+    difference removes what the two runs share. See ``docs/experiments.md``.
+    """
+    return [
+        PairedDifference(
+            metric=name,
+            left=left_label,
+            right=right_label,
+            interval=t_interval(
+                [
+                    a - b
+                    for a, b in zip(
+                        _column(left, name), _column(right, name), strict=True
+                    )
+                ]
+            ),
+        )
+        for name in metrics
+    ]
+
+
+def _column(samples: Sequence[BaseModel], metric: str) -> list[float]:
+    return [float(getattr(sample, metric)) for sample in samples]
 
 
 def run_experiment(

@@ -1,5 +1,6 @@
 """Numbers reduced from one or more solved days."""
 
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -7,7 +8,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from fleet_sim.models.fleet import FleetDay
-from fleet_sim.models.market import EquilibriumDiagnostics
+from fleet_sim.models.frames import Frame
+from fleet_sim.models.market import DiagnosticsRecord, EquilibriumDiagnostics
 
 ComparisonName = Literal[
     "with_batteries",
@@ -312,6 +314,33 @@ class FleetRun(BaseModel):
     peaks_figure: Path
 
 
+class NetworkExperiment(BaseModel):
+    """A ``[network]`` scenario's overload intervals, and the frames to save.
+
+    ``frames`` are replication 0 at the highest penetration.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    levels: list[NetworkLevelResult]
+    crossing: OverloadCrossing | None
+    frames: list[Frame]
+
+
+class MarketExperiment(BaseModel):
+    """A ``[market]`` scenario's sweep, each day's diagnostics, and the frames.
+
+    ``frames`` are replication 0 at the headline point and the largest M,
+    under the joint allocation.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    sweep: MarketSweep
+    records: list[DiagnosticsRecord]
+    frames: list[Frame]
+
+
 class ScenarioRun(BaseModel):
     """What ``run-scenario`` printed and where it wrote."""
 
@@ -342,3 +371,13 @@ class ScenarioRun(BaseModel):
     market_figures: list[Path] = Field(default_factory=list)
     diagnostics_path: Path | None = None
     stubs: list[str] = Field(default_factory=list)
+
+
+def find_metric[T: MetricEstimate | PairedDifference](
+    rows: Sequence[T], metric: str
+) -> T:
+    """The row for ``metric``. A missing metric is a bug, so it raises."""
+    for row in rows:
+        if row.metric == metric:
+            return row
+    raise KeyError(f"no metric named {metric}")

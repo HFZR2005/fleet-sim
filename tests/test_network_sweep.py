@@ -9,10 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from fleet_sim.commands.network import _overload_crossing, run_network_scenario
+from fleet_sim.commands.network import run_network_scenario
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import FixturePriceSource
+from fleet_sim.experiments.network import overload_crossing
 from fleet_sim.experiments.scenario import load_scenario
+from fleet_sim.models.network import ReplicationOverload
 from fleet_sim.models.prices import PriceSeries, london_day_bounds_utc
 
 _ROOT = Path(__file__).parents[1]
@@ -159,22 +161,13 @@ def test_paired_difference_is_with_minus_without(tmp_path: Path) -> None:
 
 def test_overload_crossing_detection() -> None:
     penetrations = [0.0, 0.5, 1.0]
-    samples: dict[float, dict[str, dict[str, list[float]]]] = {
-        0.0: {
-            "with": {"transformers_overloaded_share": [0.0, 0.0]},
-            "without": {"transformers_overloaded_share": [0.0, 0.0]},
-        },
-        0.5: {
-            "with": {"transformers_overloaded_share": [0.5, 0.0]},
-            "without": {"transformers_overloaded_share": [0.0, 0.0]},
-        },
-        1.0: {
-            "with": {"transformers_overloaded_share": [1.0, 0.8]},
-            "without": {"transformers_overloaded_share": [0.0, 0.0]},
-        },
+    with_battery = {
+        0.0: _shares(0.0, 0.0),
+        0.5: _shares(0.5, 0.0),
+        1.0: _shares(1.0, 0.8),
     }
 
-    crossing = _overload_crossing(penetrations, samples)
+    crossing = overload_crossing(penetrations, with_battery)
 
     assert crossing is not None
     assert crossing.metric == "transformers_overloaded_share"
@@ -185,23 +178,29 @@ def test_overload_crossing_detection() -> None:
 
 def test_overload_crossing_none_when_no_overload() -> None:
     penetrations = [0.0, 1.0]
-    samples: dict[float, dict[str, dict[str, list[float]]]] = {
-        0.0: {
-            "with": {"transformers_overloaded_share": [0.0, 0.0]},
-            "without": {"transformers_overloaded_share": [0.0, 0.0]},
-        },
-        1.0: {
-            "with": {"transformers_overloaded_share": [0.0, 0.0]},
-            "without": {"transformers_overloaded_share": [0.0, 0.0]},
-        },
-    }
+    with_battery = {0.0: _shares(0.0, 0.0), 1.0: _shares(0.0, 0.0)}
 
-    crossing = _overload_crossing(penetrations, samples)
+    crossing = overload_crossing(penetrations, with_battery)
 
     assert crossing is not None
     assert crossing.per_replication == [None, None]
     assert crossing.lowest is None
     assert crossing.highest is None
+
+
+def _shares(*overloaded: float) -> list[ReplicationOverload]:
+    """One replication per share of transformers overloaded; the rest is zero."""
+    return [
+        ReplicationOverload(
+            transformers_overloaded_share=share,
+            mean_peak_utilisation=0.0,
+            worst_peak_utilisation=0.0,
+            total_overload_energy_kwh=0.0,
+            overload_hour=None,
+            hidden_overload_share=0.0,
+        )
+        for share in overloaded
+    ]
 
 
 def test_single_penetration_returns_no_crossing(tmp_path: Path) -> None:
