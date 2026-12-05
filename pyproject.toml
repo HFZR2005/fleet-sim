@@ -38,7 +38,7 @@ testpaths = ["tests"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["src", "tests"]
+files = ["src", "tests", "scripts"]
 mypy_path = "src"
 exclude = ["notebooks/"]
 

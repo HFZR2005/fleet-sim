@@ -27,25 +27,33 @@ price at M, and c⁰, d⁰ the fleet's charging and discharging at M = 0:
 """
 
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import date
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
 
 from fleet_sim.data.households import HouseholdDemandPool
+from fleet_sim.experiments.pipeline import (
+    SimulatedDay,
+    draw_fleet,
+    fleet_on_day,
+    simulate_days,
+)
 from fleet_sim.experiments.report import replication_seed, t_interval
 from fleet_sim.experiments.scenario import load_scenario
-from fleet_sim.fleet.generate import generate_fleet, with_demand
 from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.fleet import SolvedHome
 from fleet_sim.models.market import MarketDay
-from fleet_sim.network.topology import assign_transformers, build_topology
+from fleet_sim.models.prices import civil_days
+from fleet_sim.network.flow import Network
+from fleet_sim.network.topology import build_topology
 from fleet_sim.prices.config import load_config
 from fleet_sim.prices.parameters import load_price_model
 from fleet_sim.prices.price_inputs import day_price_inputs
 from fleet_sim.random_streams import RandomStreams
-from fleet_sim.scheduling.market import solve_market_day
+from fleet_sim.scheduling.market import DayPricing, MarketScheduler
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SCENARIO = _ROOT / "scenarios" / "market-sweep.toml"
@@ -64,10 +72,7 @@ def main() -> None:
     pool = HouseholdDemandPool.read(_ZIP, max_households=_POOL_HOUSEHOLDS)
     calibration = load_config(_CALIBRATION)
     cache = _ROOT / calibration.data.cache_dir
-    days = [
-        scenario.start + timedelta(days=offset)
-        for offset in range((scenario.end - scenario.start).days + 1)
-    ]
+    days = civil_days(scenario.start, scenario.end)
     rho = scenario.network.rho_levels()[0]
     penetration = max(scenario.penetration_levels())
     levels = settings.national_battery_levels()
@@ -75,10 +80,11 @@ def main() -> None:
         levels = [0.0, *levels]
     home_ids = [f"home-{i + 1}" for i in range(scenario.n_homes)]
     spec = build_topology(home_ids, scenario.network, RandomStreams(scenario.seed))
+    network = Network(spec=spec)
 
     for model in settings.price_models():
-        inputs = [
-            day_price_inputs(
+        inputs: dict[date, DayPricing] = {
+            day: day_price_inputs(
                 day,
                 scenario.region,
                 cache,
@@ -86,26 +92,27 @@ def main() -> None:
                 fuel_cost=calibration.fuel_cost,
             )
             for day in days
-        ]
+        }
         samples: dict[float, dict[str, list[float]]] = {m: {} for m in levels}
         for index in range(scenario.replications):
-            generated = generate_fleet(
+            base = draw_fleet(
+                scenario,
                 pool,
-                scenario.start,
-                scenario.n_homes,
                 replication_seed(scenario.seed, index),
                 penetration,
-                region=scenario.region,
-                distribution=scenario.battery,
-                transformer_map=spec.home_transformer,
+                spec=spec,
                 rho=rho,
             )
-            base = assign_transformers(generated.fleet, spec)
-            fleets = [with_demand(base, pool, day).fleet for day in days]
+            fleet_on = partial(fleet_on_day, base, pool, mode=scenario.mode, spec=spec)
             solved = {
                 m: [
-                    solve_market_day(fleet, day_inputs, m, settings)
-                    for fleet, day_inputs in zip(fleets, inputs, strict=True)
+                    _equilibrium(day)
+                    for day in simulate_days(
+                        days,
+                        fleet_on=fleet_on,
+                        scheduler=MarketScheduler(inputs, m, settings),
+                        network=network,
+                    )
                 ]
                 for m in levels
             }
@@ -119,6 +126,11 @@ def main() -> None:
                     f"    {name}: {interval.mean:.2f} "
                     f"({interval.low:.2f} to {interval.high:.2f})"
                 )
+
+
+def _equilibrium(day: SimulatedDay) -> MarketDay:
+    assert day.market is not None  # MarketScheduler always returns it
+    return day.market
 
 
 def _measure(

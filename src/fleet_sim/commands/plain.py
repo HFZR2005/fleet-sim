@@ -14,8 +14,7 @@ from fleet_sim.data.source import PriceSource
 from fleet_sim.experiments.report import run_plain_experiment
 from fleet_sim.experiments.scenario import collect_days
 from fleet_sim.experiments.sweep import run_penetration_sweep
-from fleet_sim.fleet.frames import write_frames
-from fleet_sim.models.frames import Frame
+from fleet_sim.fleet.frames import root_import_kw, write_frames
 from fleet_sim.models.prices import civil_days
 from fleet_sim.models.results import (
     PenetrationLevelResult,
@@ -25,7 +24,6 @@ from fleet_sim.models.results import (
 from fleet_sim.models.runs import PlainMetricsFile, PlainRun
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.models.statistics import ConfidenceInterval, find_metric
-from fleet_sim.network.flow import ROOT_NODE_ID
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.viz.results import plot_diversity_day, plot_penetration_curve
 from fleet_sim.viz.save import save_figure
@@ -130,7 +128,7 @@ def _save_diversity(
     dates = civil_days(scenario.start, scenario.end)
     day = dates[len(dates) // 2]
     one_day = scenario.model_copy(update={"start": day, "end": day})
-    diverse = _import_kw(
+    diverse = root_import_kw(
         collect_days(
             one_day,
             pool=pool,
@@ -142,7 +140,7 @@ def _save_diversity(
             label="diverse",
         )[1]
     )
-    identical = _import_kw(
+    identical = root_import_kw(
         collect_days(
             one_day,
             pool=pool,
@@ -237,14 +235,3 @@ def _flat_interval(interval: ConfidenceInterval) -> ConfidenceInterval:
 
 def _interval_triple(interval: ConfidenceInterval) -> tuple[float, float, float]:
     return (interval.mean, interval.low, interval.high)
-
-
-def _import_kw(frames: list[Frame]) -> list[float]:
-    return [_root_flow(frame) for frame in frames]
-
-
-def _root_flow(frame: Frame) -> float:
-    for node in frame.nodes:
-        if node.node_id == ROOT_NODE_ID:
-            return node.flow_kw
-    raise KeyError(f"frame at {frame.slot_start.isoformat()} has no root node")

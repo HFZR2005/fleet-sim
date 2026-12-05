@@ -7,6 +7,7 @@ from fleet_sim.models.fleet import FleetDay
 from fleet_sim.models.frames import Frame, FrameLog, HomeFrame, HomeMode, NodeFrame
 from fleet_sim.models.prices import PriceSeries
 from fleet_sim.models.scenario import RunMetadata
+from fleet_sim.network.flow import ROOT_NODE_ID
 
 
 def frames_for_day(prices: PriceSeries, day: FleetDay) -> list[Frame]:
@@ -57,6 +58,11 @@ def frames_for_day(prices: PriceSeries, day: FleetDay) -> list[Frame]:
     return frames
 
 
+def root_import_kw(frames: list[Frame]) -> list[float]:
+    """The flow at the root node in each frame: the fleet's grid import, in kW."""
+    return [_root_flow(frame) for frame in frames]
+
+
 def write_frames(
     path: Path, frames: list[Frame], *, metadata: RunMetadata | None = None
 ) -> None:
@@ -87,3 +93,10 @@ def _mode(charge_kw: float, discharge_kw: float) -> HomeMode:
     if discharge_kw > 0.0:
         return "discharging"
     return "idle"
+
+
+def _root_flow(frame: Frame) -> float:
+    for node in frame.nodes:
+        if node.node_id == ROOT_NODE_ID:
+            return node.flow_kw
+    raise KeyError(f"frame at {frame.slot_start.isoformat()} has no root node")
