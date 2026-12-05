@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-fleet-sim = "fleet_sim.cli:main"
+fleet-sim = "fleet_sim.cli:app"
 
 [build-system]
 requires = ["hatchling"]

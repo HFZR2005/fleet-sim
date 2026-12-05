@@ -1,11 +1,10 @@
 """`fleet-sim run-scenario` against a saved price fixture. No network."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
-import pytest
-
-from fleet_sim.cli import main
+from typer.testing import Result
 
 _ROOT = Path(__file__).parents[1]
 _PRICES = _ROOT / "tests" / "fixtures" / "agile_import_c_2024-06-15.json"
@@ -14,20 +13,19 @@ _DAY = "2024-06-15"
 
 
 def test_run_scenario_prints_intervals_and_writes_the_files(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, cli: Callable[..., Result]
 ) -> None:
     scenario = _write_scenario(tmp_path, "0.0", replications=2)
     output = tmp_path / "out"
 
-    code = main(
+    result = cli(
         _argv(scenario, output, tmp_path / "cache"),
         opener=lambda _url: _PRICES.read_bytes(),
     )
 
-    assert code == 0
-    captured = capsys.readouterr()
-    text = captured.out
-    assert "finished in" in captured.err
+    assert result.exit_code == 0
+    text = result.stdout
+    assert "finished in" in result.stderr
     assert f"2 homes, region C, {_DAY} to {_DAY}, 2 replications, diverse" in text
     assert "Peak demand (kW)" in text
     assert "Diverse minus identical" in text
@@ -46,34 +44,34 @@ def test_run_scenario_prints_intervals_and_writes_the_files(
 
 
 def test_a_penetration_list_prints_each_level(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, cli: Callable[..., Result]
 ) -> None:
     scenario = _write_scenario(tmp_path, "[0.0, 1.0]", replications=2)
 
-    code = main(
+    result = cli(
         _argv(scenario, tmp_path / "out", tmp_path / "cache"),
         opener=lambda _url: _PRICES.read_bytes(),
     )
 
-    assert code == 0
-    text = capsys.readouterr().out
+    assert result.exit_code == 0
+    text = result.stdout
     assert "Penetration" in text
     assert "0%" in text
     assert "100%" in text
 
 
 def test_one_replication_is_rejected(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, cli: Callable[..., Result]
 ) -> None:
     scenario = _write_scenario(tmp_path, "0.0", replications=1)
 
-    code = main(
+    result = cli(
         _argv(scenario, tmp_path / "out", tmp_path / "cache"),
         opener=lambda _url: _PRICES.read_bytes(),
     )
 
-    assert code == 1
-    assert "at least 2" in capsys.readouterr().err
+    assert result.exit_code == 1
+    assert "at least 2" in result.stderr
 
 
 def _argv(scenario: Path, output: Path, cache: Path) -> list[str]:

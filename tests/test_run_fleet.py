@@ -1,12 +1,12 @@
 """`fleet-sim run-fleet` against a saved price fixture. No network."""
 
 import json
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-import pytest
+from typer.testing import Result
 
-from fleet_sim.cli import main
 from fleet_sim.models.fleet import FleetDay, SolvedHome
 from fleet_sim.models.home import Schedule
 from fleet_sim.models.network import NodeFeedback
@@ -19,7 +19,7 @@ HOME = ROOT / "home.toml"
 
 
 def test_run_fleet_prints_the_summary_and_saves_the_files(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, cli: Callable[..., Result]
 ) -> None:
     calls: list[str] = []
 
@@ -30,7 +30,7 @@ def test_run_fleet_prints_the_summary_and_saves_the_files(
     frames = tmp_path / "frames.json"
     herding = tmp_path / "figures" / "herding"
     peaks = tmp_path / "figures" / "peaks"
-    code = main(
+    result = cli(
         [
             "run-fleet",
             "--homes",
@@ -55,11 +55,10 @@ def test_run_fleet_prints_the_summary_and_saves_the_files(
         opener=opener,
     )
 
-    assert code == 0
-    captured = capsys.readouterr()
-    text = captured.out
+    assert result.exit_code == 0
+    text = result.stdout
     assert len(calls) == 1
-    assert "finished in" in captured.err
+    assert "finished in" in result.stderr
     assert "2 homes, region C, 2024-06-15 to 2024-06-15" in text
     assert "Peak with batteries (kW)" in text
     assert "Peak without batteries (kW)" in text
@@ -77,12 +76,12 @@ def test_run_fleet_prints_the_summary_and_saves_the_files(
 
 
 def test_clock_change_range_is_rejected_without_a_request(
-    capsys: pytest.CaptureFixture[str],
+    cli: Callable[..., Result],
 ) -> None:
     def opener(url: str) -> bytes:
         raise AssertionError(url)
 
-    code = main(
+    result = cli(
         [
             "run-fleet",
             "--homes",
@@ -99,8 +98,8 @@ def test_clock_change_range_is_rejected_without_a_request(
         opener=opener,
     )
 
-    assert code == 1
-    assert "clock-change" in capsys.readouterr().err
+    assert result.exit_code == 1
+    assert "clock-change" in result.stderr
 
 
 def test_run_fleet_view_colours_the_new_peak_and_the_savings() -> None:

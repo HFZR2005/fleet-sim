@@ -1,15 +1,15 @@
 """`fleet-sim run-home` against a saved price fixture. No network."""
 
 import re
+from collections.abc import Callable
 from io import StringIO
 from pathlib import Path
 
-import pytest
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
+from typer.testing import Result
 
-from fleet_sim.cli import main
 from fleet_sim.commands import load_run_home_config
 from fleet_sim.models.results import ComparisonReport
 from fleet_sim.render import run_home_view
@@ -41,7 +41,7 @@ def test_shipped_home_config_names_the_home() -> None:
 
 
 def test_run_home_prints_the_report_and_saves_the_figure(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, cli: Callable[..., Result]
 ) -> None:
     calls: list[str] = []
 
@@ -50,7 +50,7 @@ def test_run_home_prints_the_report_and_saves_the_figure(
         return FIXTURE.read_bytes()
 
     output = tmp_path / "day"
-    code = main(
+    result = cli(
         [
             "run-home",
             "--date",
@@ -67,9 +67,9 @@ def test_run_home_prints_the_report_and_saves_the_figure(
         opener=opener,
     )
 
-    assert code == 0
+    assert result.exit_code == 0
     assert len(calls) == 1
-    text = capsys.readouterr().out
+    text = result.stdout
     no_battery = _pence(text, "No battery")
     rule = _pence(text, "Rule (n=8)")
     optimiser = _pence(text, "Optimiser")
@@ -85,24 +85,22 @@ def test_run_home_prints_the_report_and_saves_the_figure(
 
 
 def test_clock_change_day_is_rejected_without_a_request(
-    capsys: pytest.CaptureFixture[str],
+    cli: Callable[..., Result],
 ) -> None:
     def opener(url: str) -> bytes:
         raise AssertionError(url)
 
-    code = main(
+    result = cli(
         ["run-home", "--date", "2026-10-25", "--region", "C", "--config", str(HOME)],
         opener=opener,
     )
 
-    assert code == 1
-    assert "clock-change" in capsys.readouterr().err
+    assert result.exit_code == 1
+    assert "clock-change" in result.stderr
 
 
-def test_missing_config_is_an_error(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    code = main(
+def test_missing_config_is_an_error(tmp_path: Path, cli: Callable[..., Result]) -> None:
+    result = cli(
         [
             "run-home",
             "--date",
@@ -114,8 +112,8 @@ def test_missing_config_is_an_error(
         ]
     )
 
-    assert code == 1
-    assert "not found" in capsys.readouterr().err
+    assert result.exit_code == 1
+    assert "not found" in result.stderr
 
 
 def test_run_home_view_lists_bills_share_and_figure_paths() -> None:
@@ -174,11 +172,11 @@ def test_run_home_view_colours_the_strategies_and_the_share() -> None:
     assert _span_style(lost.figure, 0) == "dim"
 
 
-def test_date_must_be_iso(capsys: pytest.CaptureFixture[str]) -> None:
-    code = main(["run-home", "--date", "20-10-2026", "--region", "C"])
+def test_date_must_be_iso(cli: Callable[..., Result]) -> None:
+    result = cli(["run-home", "--date", "20-10-2026", "--region", "C"])
 
-    assert code == 2
-    assert "YYYY-MM-DD" in capsys.readouterr().err
+    assert result.exit_code == 2
+    assert "YYYY-MM-DD" in result.stderr
 
 
 class _View:

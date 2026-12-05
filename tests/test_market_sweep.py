@@ -4,11 +4,10 @@ Its prices come from the price-curve fixture cache, so nothing is downloaded.
 """
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
-import pytest
-
-from fleet_sim.cli import main
+from typer.testing import Result
 
 _ROOT = Path(__file__).parents[1]
 _HOUSEHOLDS = _ROOT / "tests" / "fixtures" / "lcl_household_days.csv"
@@ -17,16 +16,16 @@ _FIGURES = ("added_load", "saving_by_model", "overload_by_penetration")
 
 
 def test_the_smoke_market_scenario_runs_in_release_with_no_stubs(
-    tmp_path: Path, price_cache: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, price_cache: Path, cli: Callable[..., Result]
 ) -> None:
     # smoke-market.toml: M = 0 and 1 million, ρ = 0 and 0.8, one local
     # penetration, and one robustness model at the headline point. That is
     # (2 + 2) points at ρ = 0 and 2 at ρ = 0.8, × 2 replications × 1 day.
     output = tmp_path / "out"
-    code = main(_argv(output, price_cache))
+    result = cli(_argv(output, price_cache))
 
-    assert code == 0
-    text = capsys.readouterr().out
+    assert result.exit_code == 0
+    text = result.stdout
     assert "STUB" not in text
     assert "12 fleet-day solves" in text
     metrics = json.loads((output / "metrics.json").read_text(encoding="utf-8"))

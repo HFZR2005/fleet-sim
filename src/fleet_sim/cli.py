@@ -1,24 +1,21 @@
-"""Command line for fleet-sim."""
+"""Command line for fleet-sim.
 
-import contextvars
-from collections.abc import Callable
+Commands that fetch prices pass ``ctx.obj`` to the price source as its
+opener. The installed command leaves it unset and fetches from Octopus;
+tests set it with ``CliRunner().invoke(app, args, obj=opener)``.
+"""
+
 from datetime import date
 from pathlib import Path
 from typing import Annotated
 
 import typer
-from typer._click.exceptions import ClickException  # Typer vendors Click
 
 from fleet_sim.commands import run_fleet, run_home, run_saved_scenario
 from fleet_sim.data import AgilePriceSource
 from fleet_sim.models.prices import ClockChangeDayError
 from fleet_sim.render import show_run_fleet, show_run_home, show_run_scenario
 from fleet_sim.render.progress import ConsoleProgress
-
-_OPENER: contextvars.ContextVar[Callable[[str], bytes] | None] = contextvars.ContextVar(
-    "fleet_sim_price_opener",
-    default=None,
-)
 
 app = typer.Typer(
     name="fleet-sim", no_args_is_help=True, pretty_exceptions_enable=False
@@ -43,34 +40,9 @@ def _parse_date(value: str) -> date:
         raise typer.BadParameter(f"date must be YYYY-MM-DD (got {value})") from exc
 
 
-def main(
-    argv: list[str] | None = None,
-    opener: Callable[[str], bytes] | None = None,
-) -> int:
-    """Run the fleet-sim command in ``argv``.
-
-    ``opener`` is the price-fetch stand-in used by tests. The installed
-    command leaves it unset and fetches from Octopus.
-    """
-    token = _OPENER.set(opener)
-    try:
-        result = typer.main.get_command(app).main(
-            args=argv,
-            prog_name="fleet-sim",
-            standalone_mode=False,
-        )
-    except ClickException as exc:
-        exc.show()
-        return exc.exit_code
-    finally:
-        _OPENER.reset(token)
-    if isinstance(result, int):
-        return result
-    return 0
-
-
 @app.command("run-home")
 def run_home_command(
+    ctx: typer.Context,
     day: Annotated[
         date,
         typer.Option(
@@ -102,7 +74,7 @@ def run_home_command(
             output=output,
             price_source=AgilePriceSource(
                 cache_dir=cache_dir,
-                opener=_OPENER.get(),
+                opener=ctx.obj,
             ),
         )
     except (ClockChangeDayError, FileNotFoundError, ValueError) as exc:
@@ -113,6 +85,7 @@ def run_home_command(
 
 @app.command("run-fleet")
 def run_fleet_command(
+    ctx: typer.Context,
     n_homes: Annotated[int, typer.Option("--homes", help="Number of identical homes")],
     start: Annotated[
         date,
@@ -163,7 +136,7 @@ def run_fleet_command(
                 peaks_output=peaks,
                 price_source=AgilePriceSource(
                     cache_dir=cache_dir,
-                    opener=_OPENER.get(),
+                    opener=ctx.obj,
                 ),
                 progress=progress,
             )
@@ -183,6 +156,7 @@ def run_fleet_command(
 
 @app.command("run-scenario")
 def run_scenario_command(
+    ctx: typer.Context,
     scenario: Annotated[Path, typer.Argument(help="Scenario TOML file")],
     households: Annotated[
         Path, typer.Option(help="Low Carbon London demand file")
@@ -216,9 +190,7 @@ def run_scenario_command(
                 scenario,
                 households_path=households,
                 output_dir=output,
-                price_source=AgilePriceSource(
-                    cache_dir=cache_dir, opener=_OPENER.get()
-                ),
+                price_source=AgilePriceSource(cache_dir=cache_dir, opener=ctx.obj),
                 max_households=max_households,
                 price_cache_dir=cache_dir,
                 progress=progress,

@@ -1,9 +1,13 @@
 """Shared fixtures."""
 
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner, Result
+
+from fleet_sim.cli import app
 
 _PRICE_INPUTS = Path(__file__).parent / "fixtures" / "price_inputs_2024-06-15"
 
@@ -23,3 +27,17 @@ def price_cache(tmp_path: Path) -> Path:
         if not path.exists():
             path.write_text("[]", encoding="utf-8")
     return cache
+
+
+@pytest.fixture
+def cli() -> Callable[..., Result]:
+    """Run ``fleet-sim`` with ``args``, fetching prices through ``opener``.
+
+    An unexpected exception is raised rather than reported as exit code 1,
+    so a crash fails the test with its traceback.
+    """
+
+    def run(args: list[str], opener: Callable[[str], bytes] | None = None) -> Result:
+        return CliRunner().invoke(app, args, obj=opener, catch_exceptions=False)
+
+    return run
