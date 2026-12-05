@@ -42,5 +42,7 @@ files = ["src", "tests", "scripts"]
 mypy_path = "src"
 exclude = ["notebooks/"]
 
+# Lint with ruff's default rules for the version uv.lock pins; upgrading ruff
+# can change them.
 [tool.ruff]
 exclude = ["notebooks/"]
