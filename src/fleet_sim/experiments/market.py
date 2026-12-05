@@ -103,51 +103,20 @@ def run_market_experiment(
     require_replications(scenario.replications)
     started = time.perf_counter()
     settings = scenario.market
-    levels = settings.national_battery_levels()
-    if 0.0 not in levels:
-        levels = [0.0, *levels]
-    penetrations = scenario.penetration_levels()
-    rhos = scenario.network.rho_levels()
-    models = settings.price_models()
-    headline = (rhos[0], max(penetrations))
+    grid = _Grid.of(scenario)
     dates = civil_days(scenario.start, scenario.end)
-    inputs: dict[str, dict[date, DayPricing]] = {
-        name: {
-            day: day_price_inputs(
-                day,
-                scenario.region,
-                price_cache,
-                model=load_price_model(settings.price_parameters_file, name),
-                fuel_cost=fuel_cost,
-            )
-            for day in dates
-        }
-        for name in models
-    }
-
-    def models_at(rho: float, penetration: float) -> list[str]:
-        return models if (rho, penetration) == headline else models[:1]
-
-    points = [
-        _Point(name, rho, m, p)
-        for rho in rhos
-        for p in penetrations
-        for name in models_at(rho, p)
-        for m in levels
-    ]
-    solve_count = scenario.replications * len(points) * len(dates)
+    inputs = _price_inputs(scenario, dates, price_cache, fuel_cost)
+    solve_count = scenario.replications * len(grid.points) * len(dates)
     progress.task("Market", solve_count)
     home_ids = [f"home-{i + 1}" for i in range(scenario.n_homes)]
     spec = build_topology(home_ids, scenario.network, RandomStreams(scenario.seed))
+    network = Network(spec=spec)
 
-    samples = {point: _Samples() for point in points}
+    samples = {point: _Samples() for point in grid.points}
     records: list[DiagnosticsRecord] = []
     frames: list[Frame] = []
-    frame_point = _Point(models[0], headline[0], levels[-1], headline[1])
-
-    network = Network(spec=spec)
-    for rho in rhos:
-        for penetration in penetrations:
+    for rho in grid.rhos:
+        for penetration in grid.penetrations:
             for index in range(scenario.replications):
                 base = draw_fleet(
                     scenario,
@@ -161,8 +130,8 @@ def run_market_experiment(
                 fleet_on = partial(
                     fleet_on_day, base, pool, mode=scenario.mode, spec=spec
                 )
-                for name in models_at(rho, penetration):
-                    for national_batteries in levels:
+                for name in grid.models_at(rho, penetration):
+                    for national_batteries in grid.national_levels:
                         point = _Point(name, rho, national_batteries, penetration)
                         days = simulate_days(
                             dates,
@@ -179,19 +148,8 @@ def run_market_experiment(
                             ),
                         )
                         _record(samples[point], days)
-                        records.extend(
-                            DiagnosticsRecord(
-                                price_model=name,
-                                rho=rho,
-                                national_batteries=national_batteries,
-                                penetration=penetration,
-                                replication=index,
-                                day=day.day,
-                                diagnostics=_equilibrium(day).diagnostics,
-                            )
-                            for day in days
-                        )
-                        if index == 0 and point == frame_point:
+                        records.extend(_diagnostics(point, index, days))
+                        if index == 0 and point == grid.frame_point:
                             for day in days:
                                 frames.extend(
                                     frames_for_day(day.prices, day.allocations[JOINT])
@@ -199,19 +157,108 @@ def run_market_experiment(
 
     market_levels = [
         _level(point, samples[point], samples[point._replace(national_batteries=0.0)])
-        for point in points
+        for point in grid.points
     ]
     sweep = MarketSweep(
-        price_model=models[0],
-        robustness_models=models[1:],
-        headline_rho=headline[0],
-        headline_penetration=headline[1],
+        price_model=grid.models[0],
+        robustness_models=grid.models[1:],
+        headline_rho=grid.headline[0],
+        headline_penetration=grid.headline[1],
         solve_count=solve_count,
         wall_time_s=time.perf_counter() - started,
         diagnostics=_worst([level.diagnostics for level in market_levels]),
         levels=market_levels,
     )
     return MarketExperiment(sweep=sweep, records=records, frames=frames)
+
+
+@dataclass(frozen=True)
+class _Grid:
+    """The sweep's axes, and which points of their product are solved.
+
+    ``headline`` is (the first ρ, the highest local penetration). Only it is
+    solved under every price model; every other (ρ, penetration) uses the
+    main model alone. M = 0 is always among ``national_levels``.
+    """
+
+    rhos: list[float]
+    penetrations: list[float]
+    models: list[str]
+    national_levels: list[float]
+
+    @classmethod
+    def of(cls, scenario: Scenario) -> "_Grid":
+        assert scenario.market is not None and scenario.network is not None
+        levels = scenario.market.national_battery_levels()
+        return cls(
+            rhos=scenario.network.rho_levels(),
+            penetrations=scenario.penetration_levels(),
+            models=scenario.market.price_models(),
+            national_levels=levels if 0.0 in levels else [0.0, *levels],
+        )
+
+    @property
+    def headline(self) -> tuple[float, float]:
+        return (self.rhos[0], max(self.penetrations))
+
+    def models_at(self, rho: float, penetration: float) -> list[str]:
+        return self.models if (rho, penetration) == self.headline else self.models[:1]
+
+    @property
+    def points(self) -> list[_Point]:
+        return [
+            _Point(name, rho, m, p)
+            for rho in self.rhos
+            for p in self.penetrations
+            for name in self.models_at(rho, p)
+            for m in self.national_levels
+        ]
+
+    @property
+    def frame_point(self) -> _Point:
+        """The point whose first replication is saved as frames: the main
+        model at the headline, at the largest M."""
+        rho, penetration = self.headline
+        return _Point(self.models[0], rho, self.national_levels[-1], penetration)
+
+
+def _price_inputs(
+    scenario: Scenario, dates: list[date], price_cache: Path, fuel_cost: FuelCostConfig
+) -> dict[str, dict[date, DayPricing]]:
+    """Each price model's inputs for each day, shared by every replication."""
+    assert scenario.market is not None
+    settings = scenario.market
+    return {
+        name: {
+            day: day_price_inputs(
+                day,
+                scenario.region,
+                price_cache,
+                model=load_price_model(settings.price_parameters_file, name),
+                fuel_cost=fuel_cost,
+            )
+            for day in dates
+        }
+        for name in settings.price_models()
+    }
+
+
+def _diagnostics(
+    point: _Point, replication: int, days: list[SimulatedDay]
+) -> list[DiagnosticsRecord]:
+    """Each day's equilibrium diagnostics, labelled with where it was solved."""
+    return [
+        DiagnosticsRecord(
+            price_model=point.price_model,
+            rho=point.rho,
+            national_batteries=point.national_batteries,
+            penetration=point.penetration,
+            replication=replication,
+            day=day.day,
+            diagnostics=_equilibrium(day).diagnostics,
+        )
+        for day in days
+    ]
 
 
 def _record(samples: _Samples, days: list[SimulatedDay]) -> None:
