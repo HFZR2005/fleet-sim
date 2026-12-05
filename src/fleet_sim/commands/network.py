@@ -7,7 +7,7 @@ from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.data.source import PriceSource
 from fleet_sim.experiments.network import run_network_experiment
 from fleet_sim.fleet.frames import write_frames
-from fleet_sim.models.results import NetworkRun, find_metric
+from fleet_sim.models.results import NetworkMetricsFile, NetworkRun, find_metric
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.stubs import active_stubs, begin_stub_run, require_no_stubs
@@ -55,19 +55,13 @@ def run_network_scenario(
     metrics_path = output_dir / "metrics.json"
     write_frames(frames_path, experiment.frames, metadata=metadata)
     write_json(metadata_path, metadata.model_dump(mode="json"))
-    write_json(
-        metrics_path,
-        {
-            "stubs": active_stubs(),
-            "overload": [item.model_dump(mode="json") for item in highest.metrics],
-            "network_levels": [level.model_dump(mode="json") for level in levels],
-            "overload_crossing": (
-                None
-                if experiment.crossing is None
-                else experiment.crossing.model_dump(mode="json")
-            ),
-        },
+    saved = NetworkMetricsFile(
+        stubs=active_stubs(),
+        overload=highest.metrics,
+        network_levels=levels,
+        overload_crossing=experiment.crossing,
     )
+    write_json(metrics_path, saved.model_dump(mode="json"))
 
     overload_curve_path = output_dir / "overload_curve"
     bands = []

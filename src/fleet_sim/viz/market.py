@@ -10,7 +10,6 @@ Figures 1 and 2 are at the headline point (the first ρ and the highest local
 penetration); figures 1 and 3 use the main price model.
 """
 
-import json
 from pathlib import Path
 
 import matplotlib as mpl
@@ -21,6 +20,7 @@ from fleet_sim.models.constraints import HOURS_PER_SLOT
 from fleet_sim.models.results import (
     ConfidenceInterval,
     MarketLevelResult,
+    MarketMetricsFile,
     MarketSweep,
     MetricEstimate,
 )
@@ -52,10 +52,8 @@ _SPREAD = {0.0: "batteries spread evenly", 0.8: "batteries clustered"}
 
 def read_market_sweep(path: Path) -> MarketSweep:
     """The ``market`` entry of a market run's ``metrics.json``."""
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict) or "market" not in payload:
-        raise ValueError(f"{path} has no market results")
-    return MarketSweep.model_validate(payload["market"])
+    text = path.read_text(encoding="utf-8")
+    return MarketMetricsFile.model_validate_json(text).market
 
 
 def plot_added_load(sweep: MarketSweep) -> Figure:

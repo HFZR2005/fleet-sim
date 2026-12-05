@@ -22,6 +22,7 @@ from fleet_sim.models.results import (
     ExperimentReport,
     LevelResult,
     PenetrationSweep,
+    PlainMetricsFile,
     PlainRun,
     find_metric,
 )
@@ -79,10 +80,7 @@ def run_plain_scenario(
     write_json(metadata_path, metadata.model_dump(mode="json"))
     write_json(
         metrics_path,
-        {
-            "experiment": experiment.model_dump(mode="json"),
-            "sweep": None if sweep is None else sweep.model_dump(mode="json"),
-        },
+        PlainMetricsFile(experiment=experiment, sweep=sweep).model_dump(mode="json"),
     )
     diversity_figure = output_dir / "diversity"
     penetration_figure = output_dir / "penetration"

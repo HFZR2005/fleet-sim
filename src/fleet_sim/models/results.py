@@ -350,6 +350,40 @@ class MarketExperiment(BaseModel):
     frames: list[Frame]
 
 
+class PlainMetricsFile(BaseModel):
+    """A plain run's ``metrics.json``: the paired experiment, and the sweep
+    when the scenario lists more than one penetration."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    experiment: ExperimentReport
+    sweep: PenetrationSweep | None
+
+
+class NetworkMetricsFile(BaseModel):
+    """A network run's ``metrics.json``.
+
+    ``overload`` is the highest penetration's metrics; ``stubs`` names any
+    stub that ran.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    stubs: list[str]
+    overload: list[MetricEstimate]
+    network_levels: list[NetworkLevelResult]
+    overload_crossing: OverloadCrossing | None
+
+
+class MarketMetricsFile(BaseModel):
+    """A market run's ``metrics.json``; the figures are drawn from it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    stubs: list[str]
+    market: MarketSweep
+
+
 class RunSummary(BaseModel):
     """What every kind of ``run-scenario`` run reports: its scenario and files."""
 

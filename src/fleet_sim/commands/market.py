@@ -9,7 +9,7 @@ from fleet_sim.commands.outputs import run_metadata, write_json
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.experiments.market import run_market_experiment
 from fleet_sim.fleet.frames import write_frames
-from fleet_sim.models.results import MarketRun
+from fleet_sim.models.results import MarketMetricsFile, MarketRun
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.prices.config import load_config
 from fleet_sim.progress import NO_PROGRESS, RunProgress
@@ -66,7 +66,7 @@ def run_market_scenario(
     )
     write_json(
         metrics_path,
-        {"stubs": active_stubs(), "market": sweep.model_dump(mode="json")},
+        MarketMetricsFile(stubs=active_stubs(), market=sweep).model_dump(mode="json"),
     )
     saved = read_market_sweep(metrics_path)
     figures = [
