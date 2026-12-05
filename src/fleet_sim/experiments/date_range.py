@@ -1,20 +1,23 @@
-"""Run a fleet across a range of civil days.
+"""Run one fixed fleet across a range of civil days, for ``run-fleet``.
 
-Each day is solved on its own. Prices come from a ``PriceSource``, whose
-cache means a day already fetched is not requested again. A clock-change
-day is rejected the same way as a one-day price load, before any solve.
+The same homes every day, each scheduled alone at that day's prices under
+one unconstrained root. Prices come from a ``PriceSource``, whose cache means
+a day already fetched is not requested again. A clock-change day is
+rejected before any solve.
 """
 
 import statistics
 from datetime import date
 
 from fleet_sim.data.source import PriceSource
+from fleet_sim.experiments.pipeline import simulate_days
 from fleet_sim.fleet.metrics import fleet_metrics
 from fleet_sim.models.fleet import Fleet
-from fleet_sim.models.prices import civil_days, london_day_bounds_utc
+from fleet_sim.models.prices import civil_days
 from fleet_sim.models.results import DayReport, FleetRange, Spread
+from fleet_sim.network.flow import Network
 from fleet_sim.progress import NO_PROGRESS, RunProgress
-from fleet_sim.scheduling.independent import solve_fleet
+from fleet_sim.scheduling.independent import INDEPENDENT, IndependentScheduler
 
 
 def run_fleet_days(
@@ -29,21 +32,24 @@ def run_fleet_days(
     """Solve ``homes`` on every civil day from ``start`` through ``end``."""
     if end < start:
         raise ValueError(f"end {end.isoformat()} is before start {start.isoformat()}")
-    reports: list[DayReport] = []
     progress.task("Days", (end - start).days + 1)
-    for day in civil_days(start, end):
-        progress.detail(day.isoformat())
-        london_day_bounds_utc(day)
-        prices = price_source.load(day, region)
-        solution = solve_fleet(homes, prices, None)
-        reports.append(
-            DayReport(
-                day=day,
-                metrics=fleet_metrics(solution, prices.price_p_per_kwh),
-                solution=solution,
-            )
+    days = simulate_days(
+        civil_days(start, end),
+        fleet_on=lambda _day: homes,
+        scheduler=IndependentScheduler(price_source, region),
+        network=Network(),
+        progress=progress,
+    )
+    reports = [
+        DayReport(
+            day=day.day,
+            metrics=fleet_metrics(
+                day.allocations[INDEPENDENT], day.prices.price_p_per_kwh
+            ),
+            solution=day.allocations[INDEPENDENT],
         )
-        progress.advance()
+        for day in days
+    ]
     return FleetRange(
         days=reports,
         peak_demand_kw=_spread([report.metrics.peak_demand_kw for report in reports]),
