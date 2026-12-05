@@ -8,8 +8,8 @@ from datetime import date
 
 import pytest
 
-from fleet_sim.fleet.overload import day_overload, summarise_replication
 from fleet_sim.models.network import DayOverload, NodeFeedback
+from fleet_sim.network.overload import day_overload, summarise_replication
 
 _DAY = date(2024, 6, 15)
 

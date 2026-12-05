@@ -3,10 +3,10 @@ covers:
   - commands/network.py
   - commands/run_scenario.py
   - fleet/generate.py
-  - fleet/topology.py
-  - fleet/solve.py
-  - fleet/network.py
-  - fleet/overload.py
+  - network/topology.py
+  - scheduling/independent.py
+  - network/flow.py
+  - network/overload.py
   - experiments/report.py
 ---
 
@@ -46,13 +46,13 @@ flowchart TD
 
 **Fleet generation** ([Assumptions — Battery products](assumptions.md)) draws `n_homes` households from the demand pool. Each home is assigned a battery (or not) based on the penetration level. When clustering is enabled (ρ > 0), homes on the same transformer tend to adopt together. See `src/fleet_sim/fleet/generate.py`.
 
-**Topology** ([Assumptions — Transformer sizing](assumptions.md)) builds a tree of transformers and assigns homes to them. Each transformer's limit is sized from ADMD, headroom, power factor, and the nearest standard rating. See `src/fleet_sim/fleet/topology.py`.
+**Topology** ([Assumptions — Transformer sizing](assumptions.md)) builds a tree of transformers and assigns homes to them. Each transformer's limit is sized from ADMD, headroom, power factor, and the nearest standard rating. See `src/fleet_sim/network/topology.py`.
 
 **Day solve** ([Formulation](formulation.md)) schedules each home independently against that day's prices. The home minimises its electricity bill by choosing when to charge and discharge, subject to battery constraints. This is a linear programme solved per home. See `src/fleet_sim/optimise/home.py`.
 
-**Network evaluation** ([Formulation — Network](formulation.md)) sums each home's grid import up through the transformer tree, computing flow and overload at every node. A node's overload is how far its flow exceeds its limit. See `src/fleet_sim/fleet/network.py`.
+**Network evaluation** ([Formulation — Network](formulation.md)) sums each home's grid import up through the transformer tree, computing flow and overload at every node. A node's overload is how far its flow exceeds its limit. See `src/fleet_sim/network/flow.py`.
 
-**Replication summary** ([Experiments](experiments.md)) aggregates per-day metrics into per-replication numbers: share of transformers overloaded, mean and worst utilisation, total overload energy, and hidden-overload share. See `src/fleet_sim/fleet/overload.py`.
+**Replication summary** ([Experiments](experiments.md)) aggregates per-day metrics into per-replication numbers: share of transformers overloaded, mean and worst utilisation, total overload energy, and hidden-overload share. See `src/fleet_sim/network/overload.py`.
 
 **t-intervals** ([Experiments](experiments.md)) compute 95% confidence intervals for each metric across independent replications, using Student's t-distribution. See `src/fleet_sim/experiments/report.py`.
 

@@ -6,9 +6,9 @@ a solved day. They do not solve one.
 
 from collections.abc import Sequence
 
-from fleet_sim.fleet.network import ROOT_NODE_ID
 from fleet_sim.models.fleet import FleetDay
 from fleet_sim.models.results import FleetMetrics
+from fleet_sim.network.flow import ROOT_NODE_ID
 
 # (DT) in docs/formulation.md.
 _HOURS_PER_SLOT = 0.5

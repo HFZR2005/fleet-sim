@@ -2,8 +2,8 @@
 
 import pytest
 
-from fleet_sim.fleet.network import Network
 from fleet_sim.models.network import HomeProfile, NetworkNode, NetworkSpec
+from fleet_sim.network.flow import Network
 
 
 def test_a_three_level_tree_matches_a_hand_sum() -> None:

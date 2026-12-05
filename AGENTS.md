@@ -47,21 +47,27 @@ src/fleet_sim/
                    All use ConfigDict(extra="forbid", frozen=True). Units in field names.
                    Shared bounded field types (Fraction, Count, DayValues, …) and
                    SLOTS_PER_DAY live in constraints.py.
-  data/            Data loaders. PriceSource protocol (source.py), DemandProfile protocol
-                   (demand.py), Agile prices (agile.py), household demand (households.py),
-                   and the wholesale inputs the price curves are fitted to.
-  prices/          Price-curve calibration: fit, compare and finalise the curves that
-                   turn residual load into a price (driven by scripts/fit_price_curves.py).
+  data/            Fetch and cache external data, nothing more. PriceSource protocol
+                   (source.py), DemandProfile protocol (demand.py), Agile prices
+                   (agile.py, agile_history.py) and the tariff's definition
+                   (agile_formula.py), household demand (households.py), and the
+                   national series the price curves are fitted to.
+  prices/          Price curves: wholesale prices from Agile, fuel cost, residual load,
+                   calibration (fit, compare, finalise; driven by
+                   scripts/fit_price_curves.py), and the price response a fleet sees
+                   (price_inputs.py).
+  fleet/           Drawing a fleet (generate.py, homes.py), measuring a fleet-day
+                   (metrics.py), frames for the viewer (frames.py).
+  optimise/        One home's LP/MILP (home.py) and the rule-based baseline (rule.py).
+  scheduling/      Ways to schedule a fleet-day: each home alone (independent.py), the
+                   market equilibrium (market.py). Coordination (milestone 5) goes here.
+  network/         Transformer trees (topology.py), flow through them (flow.py),
+                   overload metrics (overload.py).
   commands/        One module per CLI command. Thin orchestrators that load config,
                    call domain logic, and return a result for the render layer.
                    run_scenario.py hands a scenario to plain.py, network.py or
                    market.py by its sections; outputs.py writes the metadata
                    every scenario run saves.
-  fleet/           Fleet generation (generate.py), home solving (solve.py), network
-                   aggregation (network.py), topology (topology.py), overload metrics,
-                   market feedback (market.py), frames for the viewer (frames.py).
-  optimise/        Home-level LP/MILP solver (home.py) and rule-based fallback (rule.py).
-  coordination/    Fleet coordination strategies (currently empty, milestone 5).
   experiments/     Scenario loading and the one-pass solve (scenario.py), replications
                    and t-intervals (report.py), penetration sweep (sweep.py), and
                    the [network] and [market] experiments (network.py, market.py).

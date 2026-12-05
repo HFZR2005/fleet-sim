@@ -6,15 +6,15 @@ from pathlib import Path
 import pytest
 
 from fleet_sim.data.settlement import settlement_periods_utc
-from fleet_sim.fleet.market import market_metrics, solve_market_day
-from fleet_sim.fleet.price_inputs import DayPriceInputs, day_price_inputs
-from fleet_sim.fleet.solve import solve_fleet
 from fleet_sim.models.fleet import Fleet, Home
 from fleet_sim.models.home import BatterySpec
 from fleet_sim.models.market import MarketSettings
 from fleet_sim.models.prices import PriceSeries
 from fleet_sim.prices.config import load_config
 from fleet_sim.prices.parameters import load_price_model
+from fleet_sim.prices.price_inputs import DayPriceInputs, day_price_inputs
+from fleet_sim.scheduling.independent import solve_fleet
+from fleet_sim.scheduling.market import market_metrics, solve_market_day
 
 _ROOT = Path(__file__).parents[1]
 _DAY = date(2024, 6, 15)

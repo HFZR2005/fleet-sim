@@ -3,8 +3,8 @@ covers:
   - optimise/home.py
   - models/home.py
   - models/scenario.py
-  - fleet/network.py
-  - fleet/overload.py
+  - network/flow.py
+  - network/overload.py
   - prices/curves.py
   - prices/targets.py
 ---

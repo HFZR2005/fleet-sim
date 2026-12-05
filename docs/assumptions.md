@@ -2,7 +2,7 @@
 covers:
   - models/scenario.py
   - models/network.py
-  - fleet/topology.py
+  - network/topology.py
   - fleet/generate.py
   - data/agile.py
 ---

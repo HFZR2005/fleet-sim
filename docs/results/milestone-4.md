@@ -1,9 +1,9 @@
 ---
 covers:
   - commands/network.py
-  - fleet/topology.py
-  - fleet/overload.py
-  - fleet/network.py
+  - network/topology.py
+  - network/overload.py
+  - network/flow.py
   - viz/network.py
 ---
 

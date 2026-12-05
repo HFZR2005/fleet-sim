@@ -20,14 +20,6 @@ from fleet_sim.experiments.report import (
 )
 from fleet_sim.fleet.frames import frames_for_day
 from fleet_sim.fleet.generate import generate_fleet, mean_fleet, with_demand
-from fleet_sim.fleet.network import Network
-from fleet_sim.fleet.overload import (
-    OVERLOAD_METRICS,
-    day_overload,
-    summarise_replication,
-)
-from fleet_sim.fleet.solve import solve_fleet
-from fleet_sim.fleet.topology import assign_transformers, build_topology
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.network import HomeProfile, NetworkSpec, ReplicationOverload
 from fleet_sim.models.prices import civil_days
@@ -37,8 +29,16 @@ from fleet_sim.models.results import (
     OverloadCrossing,
 )
 from fleet_sim.models.scenario import Scenario
+from fleet_sim.network.flow import Network
+from fleet_sim.network.overload import (
+    OVERLOAD_METRICS,
+    day_overload,
+    summarise_replication,
+)
+from fleet_sim.network.topology import assign_transformers, build_topology
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.random_streams import RandomStreams
+from fleet_sim.scheduling.independent import solve_fleet
 
 _CROSSING_METRIC = "transformers_overloaded_share"
 

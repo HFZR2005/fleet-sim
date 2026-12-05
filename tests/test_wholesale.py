@@ -19,7 +19,7 @@ from fleet_sim.data.agile_formula import (
     version_date_ranges,
 )
 from fleet_sim.data.agile_history import HistoricalAgileSource, load_agile_rates
-from fleet_sim.data.wholesale import invert_rates
+from fleet_sim.prices.wholesale import invert_rates
 
 _VERSIONS = {v.product_code: v for v in AGILE_VERSIONS}
 _V18 = _VERSIONS["AGILE-18-02-21"]

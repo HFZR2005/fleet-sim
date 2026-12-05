@@ -12,13 +12,13 @@ from fleet_sim.data.source import PriceSource
 from fleet_sim.fleet.frames import frames_for_day
 from fleet_sim.fleet.generate import generate_fleet, mean_fleet, with_demand
 from fleet_sim.fleet.metrics import fleet_metrics
-from fleet_sim.fleet.solve import solve_fleet
 from fleet_sim.models.demand import DemandFallback
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.prices import civil_days, london_day_bounds_utc
 from fleet_sim.models.results import DayMetrics
 from fleet_sim.models.scenario import Scenario
 from fleet_sim.progress import NO_PROGRESS, RunProgress
+from fleet_sim.scheduling.independent import solve_fleet
 
 
 def load_scenario(path: Path) -> Scenario:

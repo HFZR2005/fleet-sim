@@ -2,8 +2,8 @@
 
 import pytest
 
-from fleet_sim.fleet.topology import build_topology
 from fleet_sim.models.network import NetworkSettings
+from fleet_sim.network.topology import build_topology
 from fleet_sim.random_streams import RandomStreams
 
 

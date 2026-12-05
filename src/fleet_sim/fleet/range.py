@@ -10,11 +10,11 @@ from datetime import date
 
 from fleet_sim.data.source import PriceSource
 from fleet_sim.fleet.metrics import fleet_metrics
-from fleet_sim.fleet.solve import solve_fleet
 from fleet_sim.models.fleet import Fleet
 from fleet_sim.models.prices import civil_days, london_day_bounds_utc
 from fleet_sim.models.results import DayReport, FleetRange, Spread
 from fleet_sim.progress import NO_PROGRESS, RunProgress
+from fleet_sim.scheduling.independent import solve_fleet
 
 
 def run_fleet_days(

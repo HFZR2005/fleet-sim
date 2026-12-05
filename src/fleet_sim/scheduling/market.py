@@ -1,6 +1,6 @@
 """The fleet in the loop for one day: the equilibrium and its metrics.
 
-Price inputs are in ``fleet/price_inputs.py``.
+Price inputs are in ``prices/price_inputs.py``.
 
 See ``docs/formulation.md``, Fleet in the loop.
 """
@@ -14,7 +14,6 @@ from numpy.typing import NDArray
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import block_diag, coo_array, hstack, vstack
 
-from fleet_sim.fleet.solve import solve_fleet
 from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.models.fleet import Fleet, SolvedHome
 from fleet_sim.models.home import HomeDay, Schedule
@@ -26,6 +25,7 @@ from fleet_sim.models.market import (
 )
 from fleet_sim.models.prices import PriceSeries, require_gsp_region
 from fleet_sim.optimise.home import SLOT_HOURS, HomeProblem, build_home
+from fleet_sim.scheduling.independent import solve_fleet
 
 # A home-slot whose charge and discharge both exceed this charges and
 # discharges together, against (MODE).

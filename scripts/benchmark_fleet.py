@@ -8,9 +8,10 @@ Not run in CI. From the repository root:
 import time
 from datetime import date, timedelta
 
-from fleet_sim.fleet import Home, identical_homes, solve_fleet
+from fleet_sim.fleet import Home, identical_homes
 from fleet_sim.models import BatterySpec, PriceSeries
 from fleet_sim.models.prices import london_day_bounds_utc
+from fleet_sim.scheduling.independent import solve_fleet
 
 _SIZES = (100, 1_000, 10_000)
 

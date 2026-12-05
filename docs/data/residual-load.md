@@ -3,7 +3,7 @@ covers:
   - data/settlement.py
   - data/neso_demand.py
   - data/elexon_generation.py
-  - data/residual_load.py
+  - prices/residual_load.py
 ---
 
 # Residual load

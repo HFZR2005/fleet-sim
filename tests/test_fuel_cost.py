@@ -18,8 +18,8 @@ from fleet_sim.data.carbon_price import (
     parse_ccm_html,
     parse_eu_ets_csv,
 )
-from fleet_sim.data.fuel_cost import compute_fuel_cost
 from fleet_sim.data.gas_price import load_gas_prices
+from fleet_sim.prices.fuel_cost import compute_fuel_cost
 
 _FIXTURES = Path(__file__).parent / "fixtures"
 

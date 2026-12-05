@@ -2,14 +2,14 @@
 covers:
   - commands/network.py
   - commands/market.py
-  - fleet/market.py
+  - scheduling/market.py
   - models/market.py
   - viz/market.py
   - fleet/generate.py
-  - fleet/topology.py
-  - fleet/network.py
-  - fleet/overload.py
-  - fleet/solve.py
+  - network/topology.py
+  - network/flow.py
+  - network/overload.py
+  - scheduling/independent.py
   - viz/network.py
   - models/network.py
   - models/results.py
@@ -22,11 +22,11 @@ covers:
   - prices/figures.py
   - data/agile_formula.py
   - data/agile_history.py
-  - data/wholesale.py
-  - data/residual_load.py
+  - prices/wholesale.py
+  - prices/residual_load.py
   - data/gas_price.py
   - data/carbon_price.py
-  - data/fuel_cost.py
+  - prices/fuel_cost.py
 ---
 
 # Architecture
@@ -62,7 +62,7 @@ A scenario with a `[market]` section makes each home's tariff depend on what the
 ### Stages
 
 1. **Fleet and topology.** As in the network path: `build_topology` once, then `generate_fleet` and `assign_transformers` once for each ρ, local penetration and replication. That fleet, on each day, is shared by every price model and national fleet size M, so every M is paired with M = 0 on the same fleets, topology and days. M = 0 is always run, even when the scenario does not list it. `[network] rho` may be a list in a market scenario; the plain network path takes one value.
-2. **Price inputs.** `day_price_inputs` in `fleet/price_inputs.py` builds a `DayPriceInputs` for each day, once per run and price model (the main model, then each robustness model): residual load R, fuel cost k and wholesale price π per slot, from the price-curve loaders (`invert_rates`, `load_residual_load`, `compute_fuel_cost`) with the fuel-cost settings of `calibration/price_curves.toml`, the historical Agile rates (`HistoricalAgileSource`), and the model's curve for that year. It reads the price-curve cache (`--cache-dir`, default the one the calibration config names). A capped slot is kept as a censored one, as in `build_dataset`. A day in the Energy Price Guarantee, or missing any input in any slot, fails with an error naming the day. `prices(added_load_gw)` is (PRICE): the Agile rate in each slot when the fleet adds b GW, through `price_response`. `out_of_range_slots` counts slots where R + b leaves the curve's range.
+2. **Price inputs.** `day_price_inputs` in `prices/price_inputs.py` builds a `DayPriceInputs` for each day, once per run and price model (the main model, then each robustness model): residual load R, fuel cost k and wholesale price π per slot, from the price-curve loaders (`invert_rates`, `load_residual_load`, `compute_fuel_cost`) with the fuel-cost settings of `calibration/price_curves.toml`, the historical Agile rates (`HistoricalAgileSource`), and the model's curve for that year. It reads the price-curve cache (`--cache-dir`, default the one the calibration config names). A capped slot is kept as a censored one, as in `build_dataset`. A day in the Energy Price Guarantee, or missing any input in any slot, fails with an error naming the day. `prices(added_load_gw)` is (PRICE): the Agile rate in each slot when the fleet adds b GW, through `price_response`. `out_of_range_slots` counts slots where R + b leaves the curve's range.
 3. **Equilibrium.** `solve_market_day` solves the fleet-day as one linear program, (JOINT) subject to (LINK), and returns a `MarketDay`: the added load b*, the prices P(b*), and each home's schedule under two allocations. `build_fleet` builds the program: each battery home's block from `build_home(day, with_mode=False)` in `optimise/home.py`, side by side, plus K segment columns per slot whose slopes σ come from the day's prices at the breakpoints. It reads prices through `DayPricing`, a protocol that `DayPriceInputs` satisfies, so tests can pass a simple price of their own. **Joint** is the LP's own schedule. **Re-planned** is `solve_fleet` at P(b*): each battery home solved alone by `optimise_home`. Homes without a battery are not in the program and import their demand in both. With M = 0 or no battery home it is the historical-price run. It also returns `EquilibriumDiagnostics`.
 4. **Network.** `Network.evaluate` runs once per allocation per day, then `day_overload` and `summarise_replication` produce milestone-4 overload metrics for each allocation.
 5. **Metrics and report.** `market_metrics` reduces a replication's days to `MarketMetrics` (`docs/formulation.md`, Market measures). Replications go through `t_interval` into one `MarketLevelResult` per (price model, ρ, M, local penetration), with the paired difference from M = 0 for every market and overload metric. Only the headline point, the first ρ and the highest local penetration, is repeated under the robustness models. Diagnostics keep their worst value per point and over the run, and every fleet-day's diagnostics are logged to `diagnostics.json`. The command writes `frames.json` (joint allocation, first replication, headline point, largest M), `metadata.json`, `diagnostics.json` and `metrics.json`, which holds the `MarketSweep` with the solve count and wall time. `--release` stops before writing when any stub ran.

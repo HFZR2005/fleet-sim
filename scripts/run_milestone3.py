@@ -21,9 +21,9 @@ from fleet_sim.experiments import (
     run_penetration_sweep,
 )
 from fleet_sim.experiments.scenario import collect_days, load_scenario
-from fleet_sim.fleet.network import ROOT_NODE_ID
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.scenario import Scenario
+from fleet_sim.network.flow import ROOT_NODE_ID
 from fleet_sim.progress import RunProgress
 from fleet_sim.render.progress import ConsoleProgress
 

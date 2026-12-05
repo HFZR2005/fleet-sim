@@ -1,8 +1,8 @@
 ---
 covers:
   - commands/market.py
-  - fleet/market.py
-  - fleet/price_inputs.py
+  - scheduling/market.py
+  - prices/price_inputs.py
   - viz/market.py
 ---
 

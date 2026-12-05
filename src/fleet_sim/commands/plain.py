@@ -15,7 +15,6 @@ from fleet_sim.experiments.report import run_experiment
 from fleet_sim.experiments.scenario import collect_days
 from fleet_sim.experiments.sweep import run_penetration_sweep
 from fleet_sim.fleet.frames import write_frames
-from fleet_sim.fleet.network import ROOT_NODE_ID
 from fleet_sim.models.frames import Frame
 from fleet_sim.models.prices import civil_days
 from fleet_sim.models.results import (
@@ -27,6 +26,7 @@ from fleet_sim.models.results import (
     find_metric,
 )
 from fleet_sim.models.scenario import Scenario
+from fleet_sim.network.flow import ROOT_NODE_ID
 from fleet_sim.progress import NO_PROGRESS, RunProgress
 from fleet_sim.viz.results import plot_diversity_day, plot_penetration_curve
 from fleet_sim.viz.save import save_figure

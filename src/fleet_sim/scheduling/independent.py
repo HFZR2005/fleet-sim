@@ -6,11 +6,11 @@ solver. The loop solves every home on its own, including identical ones.
 
 from collections.abc import Sequence
 
-from fleet_sim.fleet.network import Network
 from fleet_sim.models.fleet import Fleet, FleetDay, SolvedHome
 from fleet_sim.models.home import HomeDay, Schedule
 from fleet_sim.models.network import HomeProfile
 from fleet_sim.models.prices import PriceSeries, require_gsp_region
+from fleet_sim.network.flow import Network
 from fleet_sim.optimise.home import optimise_home
 
 

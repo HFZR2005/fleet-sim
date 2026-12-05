@@ -11,8 +11,8 @@ from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
-from fleet_sim.fleet.network import ROOT_NODE_ID
 from fleet_sim.models.frames import Frame
+from fleet_sim.network.flow import ROOT_NODE_ID
 from fleet_sim.viz.style import (
     FONT_SIZE,
     HERDING_FIGURE_INCHES,

@@ -15,11 +15,11 @@ import pytest
 
 from fleet_sim.data.elexon_generation import load_elexon_wind
 from fleet_sim.data.neso_demand import load_neso_demand
-from fleet_sim.data.residual_load import load_residual_load
 from fleet_sim.data.settlement import (
     period_to_utc,
     settlement_periods_utc,
 )
+from fleet_sim.prices.residual_load import load_residual_load
 
 _FIXTURES = Path(__file__).parent / "fixtures"
 
