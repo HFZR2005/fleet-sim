@@ -15,8 +15,9 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import block_diag, coo_array, hstack, vstack
 
 from fleet_sim.fleet.solve import solve_fleet
+from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.models.fleet import Fleet, SolvedHome
-from fleet_sim.models.home import SLOTS_PER_DAY, HomeDay, Schedule
+from fleet_sim.models.home import HomeDay, Schedule
 from fleet_sim.models.market import (
     EquilibriumDiagnostics,
     MarketDay,

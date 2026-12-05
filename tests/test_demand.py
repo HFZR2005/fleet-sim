@@ -67,5 +67,5 @@ def test_elexon_season_boundaries(day: date, first_kw: float) -> None:
 
 
 def test_demand_series_rejects_a_negative_slot() -> None:
-    with pytest.raises(ValidationError, match="at least 0"):
+    with pytest.raises(ValidationError, match="greater than or equal to 0"):
         DemandSeries(day=date(2024, 1, 15), demand_kwh=[-1.0] + [0.0] * 47)

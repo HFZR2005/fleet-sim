@@ -16,13 +16,13 @@ from pathlib import Path
 import numpy as np
 
 from fleet_sim.data.demand import elexon_season
+from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.models.demand import (
     DemandFallback,
     DemandSeries,
     ElexonSeason,
     HouseholdLoad,
 )
-from fleet_sim.models.home import SLOTS_PER_DAY
 from fleet_sim.progress import RunProgress
 from fleet_sim.random_streams import RandomStreams
 

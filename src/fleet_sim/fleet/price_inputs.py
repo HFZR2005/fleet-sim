@@ -25,7 +25,7 @@ from fleet_sim.data.fuel_cost import compute_fuel_cost
 from fleet_sim.data.residual_load import load_residual_load
 from fleet_sim.data.settlement import settlement_periods_utc
 from fleet_sim.data.wholesale import invert_rates
-from fleet_sim.models.home import SLOTS_PER_DAY
+from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.models.prices import (
     PriceSeries,
     london_day_bounds_utc,

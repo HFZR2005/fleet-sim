@@ -14,7 +14,13 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    NonNegativeFloat,
+    PositiveFloat,
+    model_validator,
+)
 
 from fleet_sim.models.prices import GSP_REGIONS
 
@@ -29,16 +35,9 @@ class AgileVersion(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     product_code: str
-    cap_exc_vat_p_per_kwh: float
+    cap_exc_vat_p_per_kwh: PositiveFloat
     available_from: date
     available_to: date | None = None
-
-    @field_validator("cap_exc_vat_p_per_kwh")
-    @classmethod
-    def cap_positive(cls, value: float) -> float:
-        if value <= 0:
-            raise ValueError(f"cap must be positive (got {value})")
-        return value
 
 
 class EpgAdjustment(BaseModel):
@@ -52,7 +51,7 @@ class EpgAdjustment(BaseModel):
 
     start: date
     end: date
-    discount_exc_vat_p_per_kwh: float | None
+    discount_exc_vat_p_per_kwh: PositiveFloat | None
 
     @model_validator(mode="after")
     def start_not_after_end(self) -> EpgAdjustment:
@@ -60,35 +59,14 @@ class EpgAdjustment(BaseModel):
             raise ValueError(f"start {self.start} is after end {self.end}")
         return self
 
-    @field_validator("discount_exc_vat_p_per_kwh")
-    @classmethod
-    def discount_positive(cls, value: float | None) -> float | None:
-        if value is not None and value <= 0:
-            raise ValueError(f"discount must be positive (got {value})")
-        return value
-
 
 class RegionParams(BaseModel):
     """Regional multiplier and peak adder for the Agile formula."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    multiplier: float
-    peak_adder_p_per_kwh: float
-
-    @field_validator("multiplier")
-    @classmethod
-    def multiplier_positive(cls, value: float) -> float:
-        if value <= 0:
-            raise ValueError(f"multiplier must be positive (got {value})")
-        return value
-
-    @field_validator("peak_adder_p_per_kwh")
-    @classmethod
-    def adder_non_negative(cls, value: float) -> float:
-        if value < 0:
-            raise ValueError(f"peak_adder must be non-negative (got {value})")
-        return value
+    multiplier: PositiveFloat
+    peak_adder_p_per_kwh: NonNegativeFloat
 
 
 class InvertedRate(BaseModel):

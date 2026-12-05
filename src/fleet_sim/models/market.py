@@ -7,10 +7,18 @@ from datetime import date
 from pathlib import Path
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeFloat,
+    PositiveInt,
+    field_validator,
+    model_validator,
+)
 
+from fleet_sim.models.constraints import DayValues
 from fleet_sim.models.fleet import SolvedHome
-from fleet_sim.models.home import SLOTS_PER_DAY
 from fleet_sim.models.prices import PriceSeries
 
 
@@ -34,26 +42,22 @@ class MarketSettings(BaseModel):
     price_model: str = "fuel_adjusted/exponential"
     robustness_models: list[str] = Field(default_factory=list)
     price_parameters_file: Path = Path("calibration/price_curves.json")
-    segments: int = 40
-    equilibrium_tolerance_p: float = 1.0
+    segments: PositiveInt = 40
+    equilibrium_tolerance_p: NonNegativeFloat = 1.0
     curve_range_gw: tuple[float, float] = (-0.5, 42.0)
 
-    @field_validator("national_batteries", mode="before")
+    @field_validator("national_batteries")
     @classmethod
-    def batteries_are_non_negative(cls, value: object) -> float | list[float]:
+    def batteries_are_non_negative(
+        cls, value: float | list[float]
+    ) -> float | list[float]:
         levels = value if isinstance(value, list) else [value]
         if len(levels) == 0:
             raise ValueError("national_batteries must contain at least one value")
-        checked: list[float] = []
         for level in levels:
-            if isinstance(level, bool) or not isinstance(level, int | float):
-                raise TypeError(f"national_batteries must be a number (got {level!r})")
-            if level < 0:
+            if not level >= 0:
                 raise ValueError(f"national_batteries must be at least 0 (got {level})")
-            checked.append(float(level))
-        if isinstance(value, list):
-            return checked
-        return checked[0]
+        return value
 
     @field_validator("price_model")
     @classmethod
@@ -76,22 +80,6 @@ class MarketSettings(BaseModel):
                 f"robustness_models must not include price_model {self.price_model!r}"
             )
         return self
-
-    @field_validator("segments")
-    @classmethod
-    def segments_are_positive(cls, value: int) -> int:
-        if value < 1:
-            raise ValueError(f"segments must be at least 1 (got {value})")
-        return value
-
-    @field_validator("equilibrium_tolerance_p")
-    @classmethod
-    def tolerance_is_non_negative(cls, value: float) -> float:
-        if value < 0:
-            raise ValueError(
-                f"equilibrium_tolerance_p must be at least 0 (got {value})"
-            )
-        return value
 
     @field_validator("curve_range_gw")
     @classmethod
@@ -156,23 +144,13 @@ class MarketDay(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     day: date
-    added_load_gw: list[float]
+    added_load_gw: DayValues
     prices: PriceSeries
     historical_prices: PriceSeries
     battery_home_ids: list[str]
     joint: list[SolvedHome]
     replanned: list[SolvedHome]
     diagnostics: EquilibriumDiagnostics
-
-    @field_validator("added_load_gw")
-    @classmethod
-    def load_covers_a_day(cls, value: list[float]) -> list[float]:
-        if len(value) != SLOTS_PER_DAY:
-            raise ValueError(
-                f"added_load_gw must contain {SLOTS_PER_DAY} half-hour values "
-                f"(got {len(value)})"
-            )
-        return value
 
 
 class MarketMetrics(BaseModel):

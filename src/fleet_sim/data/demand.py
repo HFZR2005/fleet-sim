@@ -12,8 +12,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
+from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.models.demand import DemandSeries, ElexonSeason
-from fleet_sim.models.home import SLOTS_PER_DAY
 
 # (DT) in docs/formulation.md. The published profile is average kW, and a
 # slot's energy is that power times this many hours.

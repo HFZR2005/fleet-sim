@@ -17,8 +17,15 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from statistics import fmean
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PositiveInt,
+    model_validator,
+)
 
 from fleet_sim.data.fuel_cost import compute_fuel_cost
 from fleet_sim.data.residual_load import load_residual_load
@@ -44,14 +51,7 @@ class PriceObservation(BaseModel):
     wholesale_upper_gbp_per_mwh: float | None
     residual_load_gw: float
     fuel_cost_gbp_per_mwh: float
-    year: int
-
-    @field_validator("year")
-    @classmethod
-    def year_positive(cls, value: int) -> int:
-        if value < 1:
-            raise ValueError(f"year must be positive (got {value})")
-        return value
+    year: PositiveInt
 
     @model_validator(mode="after")
     def year_matches_timestamp(self) -> PriceObservation:
@@ -125,15 +125,8 @@ class PriceDataset(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    observations: list[PriceObservation]
+    observations: Annotated[list[PriceObservation], Field(min_length=1)]
     drops: list[YearDrops]
-
-    @field_validator("observations")
-    @classmethod
-    def not_empty(cls, value: list[PriceObservation]) -> list[PriceObservation]:
-        if not value:
-            raise ValueError("observations must not be empty")
-        return value
 
     @property
     def years(self) -> list[int]:

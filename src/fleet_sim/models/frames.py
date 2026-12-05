@@ -8,8 +8,9 @@ grid import.
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, NonNegativeFloat
 
+from fleet_sim.models.constraints import Fraction
 from fleet_sim.models.scenario import RunMetadata
 
 HomeMode = Literal["charging", "discharging", "idle"]
@@ -22,24 +23,10 @@ class HomeFrame(BaseModel):
 
     home_id: str
     transformer_id: str | None
-    soc: float
+    soc: Fraction
     mode: HomeMode
-    import_kw: float
-    demand_kw: float
-
-    @field_validator("soc")
-    @classmethod
-    def soc_is_a_fraction(cls, value: float) -> float:
-        if value < 0 or value > 1:
-            raise ValueError(f"soc must be in [0, 1] (got {value})")
-        return value
-
-    @field_validator("import_kw", "demand_kw")
-    @classmethod
-    def power_is_non_negative(cls, value: float) -> float:
-        if value < 0:
-            raise ValueError(f"power must be at least 0 (got {value})")
-        return value
+    import_kw: NonNegativeFloat
+    demand_kw: NonNegativeFloat
 
 
 class NodeFrame(BaseModel):

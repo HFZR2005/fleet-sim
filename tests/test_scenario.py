@@ -101,8 +101,12 @@ def test_a_scenario_rejects_a_bad_field(tmp_path: Path) -> None:
             ["fuel_adjusted/exponential"],
             "robustness_models must not include price_model",
         ),
-        ("segments", 0, "segments must be at least 1"),
-        ("equilibrium_tolerance_p", -0.1, "equilibrium_tolerance_p must be at least 0"),
+        ("segments", 0, r"segments\s+Input should be greater than 0"),
+        (
+            "equilibrium_tolerance_p",
+            -0.1,
+            r"equilibrium_tolerance_p\s+Input should be greater than or equal to 0",
+        ),
         ("curve_range_gw", [42.0, -0.5], "curve_range_gw must have low < high"),
     ],
 )
@@ -138,6 +142,21 @@ def test_a_scenario_rejects_sections_that_do_not_fit(
 
     with pytest.raises(ValueError, match=message):
         Scenario.model_validate(raw)
+
+
+@pytest.mark.parametrize("value", ['"many"', "true", "2.0", "0"])
+def test_a_count_must_be_a_whole_number_of_at_least_one(
+    tmp_path: Path, value: str
+) -> None:
+    # These once raised TypeError, which escaped validation as a crash.
+    path = tmp_path / "scenario.toml"
+    path.write_text(
+        _scenario_text().replace("replications = 1", f"replications = {value}"),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="replications"):
+        load_scenario(path)
 
 
 def test_the_drawn_battery_comes_from_the_scenario_distribution() -> None:

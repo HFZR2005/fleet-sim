@@ -5,13 +5,12 @@ from typing import Self
 from pydantic import (
     BaseModel,
     ConfigDict,
-    ValidationInfo,
-    field_validator,
     model_validator,
 )
 
+from fleet_sim.models.constraints import NonEmptyStr, NonNegativeDay
 from fleet_sim.models.demand import DemandFallback
-from fleet_sim.models.home import SLOTS_PER_DAY, BatterySpec, Schedule
+from fleet_sim.models.home import BatterySpec, Schedule
 from fleet_sim.models.network import NodeFeedback
 
 
@@ -27,35 +26,12 @@ class Home(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    home_id: str
-    region: str
+    home_id: NonEmptyStr
+    region: NonEmptyStr
     transformer_id: str | None = None
     battery: BatterySpec | None = None
     household_id: str | None = None
-    demand_kw: list[float]
-
-    @field_validator("home_id", "region")
-    @classmethod
-    def identity_is_present(cls, value: str, info: ValidationInfo) -> str:
-        if value == "":
-            name = "value" if info.field_name is None else info.field_name
-            raise ValueError(f"{name} must not be empty")
-        return value
-
-    @field_validator("demand_kw")
-    @classmethod
-    def demand_is_a_day_of_non_negative_power(cls, value: list[float]) -> list[float]:
-        if len(value) != SLOTS_PER_DAY:
-            raise ValueError(
-                "demand_kw must contain "
-                f"{SLOTS_PER_DAY} half-hour values (got {len(value)})"
-            )
-        for item in value:
-            if item < 0:
-                raise ValueError(
-                    f"demand_kw must be at least 0 in every slot (got {item})"
-                )
-        return value
+    demand_kw: NonNegativeDay
 
 
 class Fleet(BaseModel):

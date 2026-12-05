@@ -15,9 +15,10 @@ from scipy.stats import truncnorm
 
 from fleet_sim.data.households import HouseholdDemandPool
 from fleet_sim.fleet.homes import identical_homes
+from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.models.demand import DemandFallback
 from fleet_sim.models.fleet import Fleet, GeneratedFleet, Home
-from fleet_sim.models.home import SLOTS_PER_DAY, BatterySpec
+from fleet_sim.models.home import BatterySpec
 from fleet_sim.models.prices import require_gsp_region
 from fleet_sim.models.scenario import (
     BatteryDistribution,

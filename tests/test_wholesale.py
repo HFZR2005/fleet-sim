@@ -157,7 +157,7 @@ def test_invert_undoes_the_epg_adjustment_in_region_c(
     ("start", "end", "discount", "message"),
     [
         (date(2023, 1, 1), date(2022, 12, 31), 1.0, "start 2023-01-01 is after end"),
-        (date(2022, 10, 1), date(2022, 12, 31), 0.0, "discount must be positive"),
+        (date(2022, 10, 1), date(2022, 12, 31), 0.0, "Input should be greater than 0"),
     ],
 )
 def test_epg_adjustment_rejects_invalid_values(

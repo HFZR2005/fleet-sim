@@ -9,7 +9,7 @@ import pytest
 
 from fleet_sim.data import AgilePriceSource
 from fleet_sim.models import BatterySpec, HomeDay, Schedule
-from fleet_sim.models.home import SLOTS_PER_DAY
+from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.optimise import optimise_home
 from fleet_sim.optimise.home import _solve
 

@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
-from fleet_sim.models.home import SLOTS_PER_DAY
+from fleet_sim.models.constraints import SLOTS_PER_DAY, DayValues
 
 GSP_REGIONS = frozenset(
     {"A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P"}
@@ -39,7 +39,7 @@ class PriceSeries(BaseModel):
     region: str
     day: date
     timestamps_utc: list[datetime]
-    price_p_per_kwh: list[float]
+    price_p_per_kwh: DayValues
 
     @field_validator("region")
     @classmethod
@@ -67,16 +67,6 @@ class PriceSeries(BaseModel):
                     f"previous timestamp (got {stamp.isoformat()})"
                 )
             previous = stamp
-        return value
-
-    @field_validator("price_p_per_kwh")
-    @classmethod
-    def prices_cover_a_day(cls, value: list[float]) -> list[float]:
-        if len(value) != SLOTS_PER_DAY:
-            raise ValueError(
-                "price_p_per_kwh must contain "
-                f"{SLOTS_PER_DAY} half-hour values (got {len(value)})"
-            )
         return value
 
     @model_validator(mode="after")

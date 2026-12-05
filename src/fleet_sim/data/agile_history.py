@@ -21,7 +21,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from fleet_sim.data.agile_formula import version_date_ranges
-from fleet_sim.models.home import SLOTS_PER_DAY
+from fleet_sim.models.constraints import SLOTS_PER_DAY
 from fleet_sim.models.prices import (
     PriceSeries,
     london_day_bounds_utc,
