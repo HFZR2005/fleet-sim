@@ -59,6 +59,8 @@ src/fleet_sim/
                    save_figure(fig, stem) from save.py writes SVG + PNG.
   stubs.py         @stub("reason") decorator. Tracks which stubs ran per invocation.
   cli.py           Typer app. Wires commands, catches domain errors, exposes --release.
+  config_file.py   load_toml_model(): reads any TOML config into its Pydantic model,
+                   raising ConfigFileError that names the file.
   scenario.py      Loads and validates scenario TOML files.
 ```
 
@@ -68,7 +70,7 @@ When exploring how the codebase does something, start with these files rather th
 
 - **Pydantic model**: `models/home.py` — validators, unit-named fields, frozen config
 - **Protocol**: `data/source.py` (`PriceSource`) — structural subtyping, no base class
-- **TOML loading**: `scenario.py` — `tomllib.loads` → `model_validate`, error wrapping
+- **TOML loading**: `config_file.py` (`load_toml_model`), called by `scenario.py`'s `load_scenario`
 - **CLI command**: `commands/run_home.py` → wired in `cli.py`
 - **Test with fixtures**: `tests/test_agile.py` — fixture files, opener injection, no network
 - **Stub tracking**: `commands/network.py` — `begin_stub_run`, `active_stubs`, `require_no_stubs`
