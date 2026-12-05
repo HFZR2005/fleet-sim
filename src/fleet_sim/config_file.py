@@ -29,4 +29,19 @@ def load_toml_model[M: BaseModel](path: Path, model: type[M], label: str) -> M:
     try:
         return model.model_validate(raw)
     except ValidationError as exc:
-        raise ConfigFileError(f"{label} {path} is invalid\n{exc}") from exc
+        raise ConfigFileError(f"{label} {path} is invalid\n{_describe(exc)}") from exc
+
+
+def _describe(exc: ValidationError) -> str:
+    """One line per problem: where in the file, then what is wrong.
+
+    A validator's own ``ValueError`` is shown as its message alone, without
+    Pydantic's "Value error, " prefix, input dump and documentation link.
+    """
+    lines = []
+    for error in exc.errors():
+        where = ".".join(str(part) for part in error["loc"])
+        cause = error.get("ctx", {}).get("error")
+        message = error["msg"] if cause is None else str(cause)
+        lines.append(f"  {where}: {message}" if where else f"  {message}")
+    return "\n".join(lines)
