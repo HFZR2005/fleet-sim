@@ -45,32 +45,42 @@ The codebase may contain stubs: functions that return placeholder data while the
 src/fleet_sim/
   models/          Pydantic boundary types (BatterySpec, Schedule, PriceSeries, Scenario, …).
                    All use ConfigDict(extra="forbid", frozen=True). Units in field names.
+                   Shared bounded field types (Fraction, Count, DayValues, …) and
+                   SLOTS_PER_DAY live in constraints.py.
   data/            Data loaders. PriceSource protocol (source.py), DemandProfile protocol
-                   (demand.py), Agile prices (agile.py), household demand (households.py).
+                   (demand.py), Agile prices (agile.py), household demand (households.py),
+                   and the wholesale inputs the price curves are fitted to.
+  prices/          Price-curve calibration: fit, compare and finalise the curves that
+                   turn residual load into a price (driven by scripts/fit_price_curves.py).
   commands/        One module per CLI command. Thin orchestrators that load config,
                    call domain logic, and return a result for the render layer.
+                   outputs.py writes the metadata every scenario run saves.
   fleet/           Fleet generation (generate.py), home solving (solve.py), network
-                   aggregation (network.py), topology (topology.py), overload metrics.
+                   aggregation (network.py), topology (topology.py), overload metrics,
+                   market feedback (market.py), frames for the viewer (frames.py).
   optimise/        Home-level LP/MILP solver (home.py) and rule-based fallback (rule.py).
   coordination/    Fleet coordination strategies (currently empty, milestone 5).
-  experiments/     Sweep and report logic for multi-replication experiments.
+  experiments/     Scenario loading and the one-pass solve (scenario.py), replications
+                   and t-intervals (report.py), penetration sweep (sweep.py).
   render/          Rich console output for each command.
   viz/             Matplotlib figures. apply_style() and style_axes() from style.py,
                    save_figure(fig, stem) from save.py writes SVG + PNG.
-  stubs.py         @stub("reason") decorator. Tracks which stubs ran per invocation.
-  cli.py           Typer app. Wires commands, catches domain errors, exposes --release.
+  cli.py           Typer app. Wires commands, turns user errors into exit code 1,
+                   exposes --release.
   config_file.py   load_toml_model(): reads any TOML config into its Pydantic model,
                    raising ConfigFileError that names the file.
-  scenario.py      Loads and validates scenario TOML files.
+  progress.py      RunProgress protocol; library code reports progress through it.
+  random_streams.py  Named, independent NumPy generators from one master seed.
+  stubs.py         @stub("reason") decorator. Tracks which stubs ran per invocation.
 ```
 
 ## Canonical examples
 
 When exploring how the codebase does something, start with these files rather than reading broadly:
 
-- **Pydantic model**: `models/home.py` — validators, unit-named fields, frozen config
+- **Pydantic model**: `models/home.py` — constrained field types, a cross-field validator, unit-named fields, frozen config
 - **Protocol**: `data/source.py` (`PriceSource`) — structural subtyping, no base class
-- **TOML loading**: `config_file.py` (`load_toml_model`), called by `scenario.py`'s `load_scenario`
+- **TOML loading**: `config_file.py` (`load_toml_model`), called by `experiments/scenario.py`'s `load_scenario`
 - **CLI command**: `commands/run_home.py` → wired in `cli.py`
 - **Test with fixtures**: `tests/test_agile.py` — fixture files, opener injection, no network
 - **Stub tracking**: `commands/network.py` — `begin_stub_run`, `active_stubs`, `require_no_stubs`
